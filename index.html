@@ -35,7 +35,7 @@
   #tag0{left:14px;--tc:#ff8a5c} #tag1{right:14px;--tc:#3fe0cc}
   @media (max-width:900px){.tag{font-size:12px;padding:4px 10px 4px 8px;max-width:calc(50vw - 150px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
   .wband.w2 .node{text-shadow:0 0 3px #fff,0 0 6px #fff}
-  .hp{position:fixed;top:50px;display:flex;align-items:center;gap:3px;white-space:nowrap;font-size:14px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(30,15,50,.8)} #hp0{left:18px} #hp1{right:18px}
+  .hp{position:fixed;top:50px;display:flex;align-items:center;gap:3px;white-space:nowrap;font-size:14px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(30,15,50,.8)}.leaf{width:11px;height:11px;margin-right:3px;background:#8fe08a;border:1.5px solid #fff;border-radius:0 80% 0 80%;box-shadow:0 1px 3px rgba(30,15,50,.6)} #hp0{left:18px} #hp1{right:18px}
   .hp .h{font-size:23px;line-height:1;color:#ff4d73;text-shadow:0 2px 5px rgba(60,10,40,.55),0 0 8px rgba(255,90,130,.55);display:inline-block}
   .hp .h.off{color:rgba(255,255,255,.4);text-shadow:0 1px 3px rgba(30,15,50,.5)}
   .hp .h.lose{animation:hlose .7s ease-out}
@@ -105,9 +105,9 @@
   #pauseBox button{min-width:190px}
   #wipe{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:4;pointer-events:none;backdrop-filter:grayscale(1) brightness(.72);-webkit-backdrop-filter:grayscale(1) brightness(.72);background:rgba(45,35,70,.22);color:#fff;opacity:0;transition:opacity .45s;text-shadow:0 3px 12px rgba(30,15,50,.75)}
   #wipe.on{opacity:1} #wipe b{font-size:64px;letter-spacing:.04em} #wipe span{font-size:20px;font-weight:800}
-  #shop{align-items:flex-end;background:linear-gradient(180deg,rgba(255,236,218,0) 30%,rgba(110,70,140,.55))}
-  #shop .card{max-width:980px;width:96vw;max-height:48vh;overflow:auto;margin-bottom:1.5vh;padding:10px 16px}
-  #shop h1{font-size:22px;margin:0 0 2px}
+  #shop,#album{align-items:flex-end;background:linear-gradient(180deg,rgba(255,236,218,0) 30%,rgba(110,70,140,.55))}
+  #shop .card,#album .card{max-width:980px;width:96vw;max-height:48vh;overflow:auto;margin-bottom:1.5vh;padding:10px 16px}
+  #shop h1,#album h1{font-size:22px;margin:0 0 2px}
   #shopWallet{font-weight:900;font-size:15px;color:var(--ink);margin:0 0 8px}
   #shopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:7px;margin-bottom:8px}
   .sitem{background:rgba(255,255,255,.7);border-radius:14px;padding:5px 5px 7px;text-align:center;box-shadow:0 4px 12px -8px rgba(61,43,94,.5)}
@@ -118,7 +118,11 @@
   .sitem.lock{opacity:.8}.sitem.lock .sic{filter:grayscale(1) brightness(.75)}
   .sitem.own{background:rgba(220,255,226,.8)}
   .sitem button{font-size:12px;padding:4px 8px;margin:1px}
-  #bShopClose{padding:6px 22px;font-size:15px}
+  #albumGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:7px;margin-bottom:8px}
+  button.sitem{white-space:normal;border:0;font:inherit;color:inherit;cursor:default;box-shadow:0 4px 12px -8px rgba(61,43,94,.5)}
+  .sitem.silh{opacity:.85}.sitem.silh .sic{filter:brightness(0) opacity(.3)}.sitem em{display:block;font-style:normal;font-size:12px;font-weight:700;line-height:1.25;padding:0 4px;color:var(--ink)}
+  #albumCount{font-weight:900;font-size:15px;margin:0 0 8px}
+  #bShopClose,#bAlbumClose{padding:6px 22px;font-size:15px}
   .sitem button.on{outline:3px solid #ffb84a}
   #flyTot{font-size:13px;font-weight:800;color:var(--ink2);margin:2px 0 0;text-align:center}
   .grp{border-radius:20px;background:rgba(255,255,255,.7);box-shadow:0 0 0 1.5px rgba(160,123,255,.18),0 6px 16px -10px rgba(61,43,94,.4);padding:10px 16px 12px;margin:10px 0;text-align:left}
@@ -275,18 +279,20 @@
 
 <div id="menu">
   <div id="title"><h1><span class="w1">Pim</span><span class="am">&amp;</span><span class="w2">Lou</span></h1><h2>Potes potagers — aventure à deux</h2></div>
+  <div class="seedW" id="seedMenu"></div>
   <div class="panel box" id="cust0"></div>
   <div class="panel box" id="cust1"></div>
   <div id="bottom" class="box">
     <div class="row"><button class="ar" data-k="lvl" data-d="-1" aria-label="Niveau précédent">◀</button><span id="lvlName"></span><button class="ar" data-k="lvl" data-d="1" aria-label="Niveau suivant">▶</button></div>
     <div id="flyTot"></div>
     <div id="lvlPow"></div>
-    <div class="btns"><button id="bSolo">Jouer en solo</button><button id="bDuo" class="b2">Jouer à deux</button><button id="bMap" class="b3">🗺️ Carte</button><button id="bShop" class="b3">🛍️ Boutique</button><button id="bSet2" class="b3">⚙ Paramètres</button></div>
+    <div class="btns"><button id="bSolo">Jouer en solo</button><button id="bDuo" class="b2">Jouer à deux</button><button id="bMap" class="b3">🗺️ Carte</button><button id="bShop" class="b3">🛍️ Boutique</button><button id="bAlbum" class="b3">Album</button><button id="bSet2" class="b3">⚙ Paramètres</button></div>
   </div>
 </div>
 
 <div id="wipe"><b>Oups !</b><span>On remonte le temps jusqu'au dernier point de passage…</span></div>
 <div class="overlay" id="shop"><div class="card"><h1>🛍️ Boutique des lucioles</h1><div id="shopWallet"></div><div id="shopGrid"></div><button id="bShopClose" class="big">Fermer</button></div></div>
+<div class="overlay" id="album"><div class="card"><h1>Album des Ronchons</h1><div id="albumCount"></div><div id="albumGrid"></div><button id="bAlbumClose" class="big">Fermer</button></div></div>
 <div class="overlay" id="settings"><div class="card">
   <h1 id="setTitle">Paramètres</h1>
   <div id="pauseInfo"></div>
@@ -331,6 +337,7 @@
 
 <div class="overlay" id="map"><div class="card">
   <h1>Carte des mondes</h1>
+  <div class="seedW" id="seedM"></div>
   <div id="mapSum"></div>
   <div id="mapBody"></div>
   <button id="bMapClose">Fermer</button>
@@ -344,9 +351,21 @@
   <h2 id="winTxt"></h2>
   <p id="winStory"></p>
   <div class="ffcount">✨ <b id="winN">0</b><span>/ <span id="winT">0</span> lucioles</span></div>
-  <div class="btns"><button id="bNext">Niveau suivant</button><button id="bCont" class="b2">Continuer à explorer</button><button id="bAgain" class="b3">Recommencer</button><button id="bWinMenu" class="b2">🏠 Menu</button></div>
+  <div class="btns"><button id="bNext">Niveau suivant</button><button id="bCont" class="b2">Continuer à explorer</button><button id="bAgain" class="b3">Recommencer</button><button id="bFin" class="b2" style="display:none">Revoir la fin</button><button id="bWinMenu" class="b2">🏠 Menu</button></div>
 </div></div>
 <div id="veil"></div>
+<div id="fin"><div id="finBlack"></div><div id="finCred"><h1>Pim &amp; Lou</h1><h3>Potes Potagers</h3><p>Une aventure à deux</p><h4>Les mondes traversés</h4><p>Les Jardins du Ciel</p><p>La Vallée des Rivières</p><p>Le Volcan Ronfleur</p><p>La Mer des Étoiles</p><p>Les Cimes de Givre</p><h4>Cinq pétales, cinq grands Ronchons, un seul sourire</h4><h2>Merci d'avoir joué !</h2></div><button id="finSkip">Passer</button></div>
+<style>
+.seedW{display:flex;align-items:center;gap:6px;font:700 12px/1.25 system-ui,sans-serif;color:#5a4670}
+#menu .seedW{position:fixed;left:8px;top:8px;z-index:3;background:rgba(255,252,244,.82);border-radius:14px;padding:3px 10px 3px 4px;box-shadow:0 2px 8px rgba(90,70,112,.18)}
+#seedM{justify-content:center;margin:2px 0 6px}
+.finBtn{font:700 11px system-ui,sans-serif;margin-top:2px;padding:2px 8px;border:0;border-radius:10px;background:#ffb347;color:#fff;cursor:pointer}
+#fin{display:none;position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+#finBlack{position:absolute;inset:0;background:#000}
+#finCred{position:absolute;left:0;right:0;top:0;text-align:center;color:#fff;text-shadow:0 2px 10px rgba(60,30,90,.85);font-family:system-ui,sans-serif;display:none}
+#finCred h1{font-size:min(9vw,64px);margin:0}#finCred h2{font-size:min(7vw,46px);margin:40px 0 0;color:#ffe27a}#finCred h3{font-size:min(5vw,28px);margin:0 0 30px}#finCred h4{font-size:min(4vw,20px);margin:36px 0 8px;color:#ffd0ea}#finCred p{font-size:min(4.6vw,24px);margin:6px 0}
+#finSkip{pointer-events:auto;position:absolute;right:14px;bottom:14px;padding:8px 18px;border:0;border-radius:14px;background:rgba(255,252,244,.9);color:#5a4670;font:700 15px system-ui,sans-serif;cursor:pointer}
+</style>
 
 <script type="module">
 import * as THREE from 'three';
@@ -380,6 +399,8 @@ const opts = {
   sound: true, level: 0, music: 0.6, quality: 'auto',
 };
 try { const s = JSON.parse(localStorage.getItem('pimlou-v1') || '{}'); for (const k in s) if (k in opts) opts[k] = s[k]; } catch (e) {}
+/** Mode « Tout doux » (réglable par joueur) : 5 cœurs, coups plus rares et plus doux, Ronchons plus lents, sauts tolérants, retour de chute rapide. */
+const SOFT = (p) => !!(p && opts.chars[p.id] && opts.chars[p.id].soft), MH = (p) => SOFT(p) ? 5 : 3;
 const save = () => { try { localStorage.setItem('pimlou-v1', JSON.stringify(opts)); } catch (e) {} };
 
 /* ============================================================
@@ -1249,6 +1270,7 @@ function giftOutfit(id, x, y, z) {
   M(new THREE.BoxGeometry(0.1, 0.42, 0.52), RC, 0, 0.21, 0, g, 0, false); M(new THREE.BoxGeometry(0.52, 0.42, 0.1), RC, 0, 0.21, 0, g, 0, false); M(new THREE.BoxGeometry(0.1, 0.12, 0.58), RC, 0, 0.45, 0, g, 0, false); M(new THREE.BoxGeometry(0.58, 0.12, 0.1), RC, 0, 0.45, 0, g, 0, false);
   for (const s of [-1, 1]) { const b = M(sphere(0.12, 8, 6), RC, s * 0.1, 0.6, 0, g, 0, false); b.scale.set(1, 0.7, 0.5); b.rotation.z = s * 0.5; }
   const gl = glow(0xfff2a0, 1.7, 0.5); gl.position.y = 0.35; g.add(gl);
+  g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });   // le cadeau bouge et grandit : surtout pas fusionné avec le décor immobile (il deviendrait invisible)
   const ph = rnd() * 6; let taken = false, chime = 0.5;
   L.tick.push((t, dt) => {
     if (taken) return; let dmin = 1e9, dget = 1e9;
@@ -1264,6 +1286,73 @@ function giftOutfit(id, x, y, z) {
 /** Petit îlot d'accès à une cachette de tenue : dessus de c2, dessous en cône de c1 (solide, avec point de rattrapage non requis). */
 function outfitStep(x, top, z, r, c1, c2) {
   M(new THREE.ConeGeometry(r, r * 1.3, 12).rotateX(Math.PI), c1, x, top - 0.35 - r * 0.65, z, world, 0); M(cyl(r, r * 0.92, 0.35, 14), c2, x, top - 0.175, z, world, 0); addCol(x, top, z, r, 0.5);
+}
+/* ── BONUS : une luciole dorée cachée par monde (ouvre un niveau bonus) + briques des niveaux bonus (bn…) ── */
+const GOLD_FLY = {   // clé : indice dans LEVELS ; steps : îlots d'accès [x, top, z, r] (la luciole flotte au-dessus du dernier) ; c : couleurs des îlots
+  3: { w: 0, c: [0x58b86a, 0x7fe07f], steps: [[-15.2, 1.2, 2, 2.2], [-23, 2.4, 4.5, 2.2], [-30.5, 3.6, 2, 2.2]] },
+  7: { w: 1, c: [0x7a8aa8, 0x8fdc7a], steps: [[-17.2, 1, 2, 2.2], [-25, 2.2, 4.5, 2.2], [-32.5, 3.4, 2, 2.2]] },
+  9: { w: 2, c: [0x3a2a40, 0x6a4a5a], steps: [[14.2, 1.2, 4, 2.2], [22, 2.4, 1.5, 2.2], [29.5, 3.6, -1, 2.2]] },
+  13: { w: 3, c: [0x5a4fa0, 0x9a8cf0], steps: [[16.5, 1.6, 8, 2.2], [25, 3.6, 12, 2.2], [33.5, 5.6, 8, 2.2]] },
+  17: { w: 4, c: [0x9cc8ee, 0xeaf6ff], steps: [[-14.2, 1.2, 3, 2.2], [-22, 2.4, 5.5, 2.2], [-29.5, 3.6, 3, 2.2]] },
+};
+function bnGold(i) {
+  const q = GOLD_FLY[i]; if (!q || (prog.gold && prog.gold[q.w])) return;
+  q.steps.forEach(s => outfitStep(s[0], s[1], s[2], s[3], q.c[0], q.c[1]));
+  const e = q.steps[q.steps.length - 1], x = e[0], y = e[1] + 1.2, z = e[2], g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+  const wm = basic(0xfff4c0, { transparent: true, opacity: 0.8 }), wg = [];
+  M(sphere(0.34, 14, 10), toonOwn(0xffd23c, { emissive: 0xffa800, emissiveIntensity: 1 }), 0, 0, 0, g, 0, false); M(sphere(0.2, 10, 8), 0xfff6b0, 0, 0.05, 0.22, g, 0, false);
+  for (const s of [-1, 1]) { const w = M(sphere(0.3, 10, 6), wm, s * 0.32, 0.2, 0, g, 0, false); w.scale.set(1, 0.18, 0.55); wg.push(w); }
+  const gl = glow(0xffd24a, 3.6, 0.6), g2 = glow(0xffffff, 1.5, 0.7); g.add(gl); g.add(g2);
+  g.traverse(o => { if (o.isMesh) o.frustumCulled = false; });   // elle bouge : surtout pas fusionnée avec le décor immobile (elle deviendrait invisible)
+  const ph = rnd() * 6; let taken = false, chime = 0.3, sp = 0; L.goldFly = { x, y, z, w: q.w, get taken() { return taken; } };
+  L.tick.push((t, dt) => {
+    if (taken) return; let dmin = 1e9, dget = 1e9;
+    for (const p of players) { if (p.down === 2) continue; const d = Math.hypot(p.pos.x - x, p.pos.y + 0.65 - g.position.y, p.pos.z - z); dmin = Math.min(dmin, d); if (!p.down && (mode === 'duo' || p.id === active)) dget = Math.min(dget, d); }
+    g.position.y = y + Math.sin(t * 2.4 + ph) * 0.18; g.rotation.y = t * 1.5; gl.material.opacity = 0.45 + Math.sin(t * 5 + ph) * 0.2; wg.forEach((w, k) => { w.rotation.z = (k ? -1 : 1) * (0.5 + Math.sin(t * 38) * 0.45); });
+    if (state !== 'play') return;
+    sp -= dt; if (sp <= 0 && dmin < 40) { sp = 0.22; fxSparkle(x, g.position.y, z, [0xffd23c, 0xffffff, 0xfff0a0], 2, 1.4, 0.8, 0.7); }
+    if (dmin < 15) { chime -= dt; if (chime <= 0) { chime = 1.1 + dmin * 0.08; snd(1976, 0.22, 'sine', 0.02 * (1 - dmin / 15) + 0.004, 1.01); setTimeout(() => snd(2637, 0.3, 'sine', 0.014 * (1 - dmin / 15) + 0.003), 90); setTimeout(() => snd(3136, 0.3, 'sine', 0.01 * (1 - dmin / 15) + 0.002), 190); } }
+    if (dget < 1.7) { taken = true; g.visible = false; (prog.gold ||= {})[q.w] = 1; saveProg(); fxConfetti(x, y + 0.4, z, 90, 7); ring(x, y, z, 0xffd23c, 4, 0.7); fxSparkle(x, y, z, [0xffd23c, 0xffffff, 0xfff0a0], 30, 5, 1.1, 1.2);
+      [659, 880, 1175, 1568, 1976, 2637].forEach((f, k) => setTimeout(() => snd(f, 0.3, 'triangle', 0.07), k * 80)); showFound('Luciole dorée trouvée ! Un niveau bonus s\'ouvre.'); }
+  });
+}
+const bnOpen = (i) => !LEVELS[i].bonus || prog.all || !!(prog.gold && prog.gold[LEVELS[i].world]);   // « Tout débloquer » montre aussi les bonus   // un niveau bonus n'existe pour le joueur qu'une fois sa luciole dorée trouvée
+/** Niveau suivant dans l'enchaînement : les bonus restent hors de la suite normale (5-4 → fin) ; un bonus renvoie au premier niveau du monde suivant. -1 : plus de suite. */
+function nextLv(i) {
+  const l = LEVELS[i]; if (l.bonus) return LEVELS.findIndex(m => !m.bonus && !m.tuto && m.world === l.world + 1);
+  return LEVELS[i + 1] && !LEVELS[i + 1].bonus ? i + 1 : -1;
+}
+/** Plateforme ronde mobile / escamotable : P.set(x, top, z) la déplace (porte les héros), P.show(bool) la cache. o.col : colonne pleine jusqu'au fond (pilier). */
+function bnPad(x, top, z, r, c1, c2, o = {}) {
+  const g = new THREE.Group(); g.position.set(x, top, z); world.add(g);
+  M(cyl(r, r * 0.92, 0.4, 18), c2, 0, -0.2, 0, g, 0);
+  if (o.col) M(cyl(r * 0.9, r * 0.96, 16, 14), c1, 0, -8.4, 0, g, 0); else M(new THREE.ConeGeometry(r * 0.9, r * 0.9, 12).rotateX(Math.PI), c1, 0, -0.4 - r * 0.45, 0, g, 0);
+  M(new THREE.TorusGeometry(r * 0.78, 0.07, 6, 22).rotateX(Math.PI / 2), 0xffffff, 0, 0.02, 0, g, 0, false);
+  g.traverse(m => { if (m.isMesh) m.frustumCulled = false; });
+  const c = addCol(x, top, z, r, 0.5, o.cp ? { cp: true } : {}), P = { g, c, r, x, y: top, z, on: true,
+    set(nx, ny, nz) { P.x = nx; P.y = ny; P.z = nz; g.position.set(nx, ny, nz); if (P.on) moveCol(c, nx, ny, nz); },
+    show(v) { if (v === P.on) return; P.on = v; g.visible = v; if (v) { moveCol(c, P.x, P.y, P.z); c.dx = c.dy = c.dz = 0; } else moveCol(c, P.x, -999, P.z); } };
+  return P;
+}
+/** Nuage qui s'effrite : il s'effondre `wait` s après qu'un héros (celui qu'on joue) s'y pose, puis revient `back` s plus tard. */
+function bnCrumble(P, wait = 0.8, back = 2.8) {
+  let tm = 0, gone = false;
+  L.tick.push((t, dt) => {
+    if (state !== 'play') return;
+    if (!gone) {
+      if (players.some(p => !p.down && p.ground === P.c && (mode === 'duo' || p.id === active))) { tm += dt; P.g.position.x = P.x + Math.sin(t * 60) * 0.06 * Math.min(1, tm / wait); if (tm > wait) { gone = true; tm = 0; P.g.position.x = P.x; P.show(false); puff(P.x, P.y, P.z, [0xffffff, 0xd9eaff], 10, 2.5, 1.5, 0.6, 1.1); snd(300, 0.15, 'sine', 0.05, 0.6); } }
+      else { tm = Math.max(0, tm - dt * 2); P.g.position.x = P.x; }
+    } else { tm += dt; if (tm > back) { gone = false; tm = 0; P.show(true); ring(P.x, P.y + 0.1, P.z, 0xffffff, P.r * 1.4, 0.4); } }
+  });
+}
+const bnSlide = (P, cx, y, cz, ax, az, per, ph = 0) => L.tick.push((t) => { const s = Math.sin(t / per * 6.283 + ph); P.set(cx + ax * s, y, cz + az * s); });   // va-et-vient
+const bnOrbit = (P, cx, y, cz, R, per, ph = 0) => L.tick.push((t) => { const a = t / per * 6.283 + ph; P.set(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R); });   // tourne autour de (cx, cz) ; per < 0 : en sens inverse
+const bnWave = (P, base, amp, per, ph = 0) => L.tick.push((t) => P.set(P.x, base + amp * Math.sin(t / per * 6.283 + ph), P.z));   // monte et descend
+/** Aide des tests : un héros enchaîne des bonds (marche vers x,z, saute à d0 m, double saut). */
+async function bnHop(T, i, x, z, d0 = 6, dbl = true) {
+  await T.perso(i); const p = T.p[i]; let fin = false, j = false; T.aller(i, x, z, 5000).then(() => { fin = true; });
+  while (!fin) { if (!j && p.grounded && Math.hypot(x - p.pos.x, z - p.pos.z) < d0) { j = true; (async () => { await T.touche('Space', 200); if (dbl) await T.touche('Space', 250); })(); } await T.attendre(30); }
+  await T.attendre(120);
 }
 let foundT = 0;
 function showFound(txt) { const b = $('trouve'); b.textContent = txt; b.classList.add('on'); clearTimeout(foundT); foundT = setTimeout(() => b.classList.remove('on'), 5000); }
@@ -2912,7 +3001,7 @@ function hurt(e, p, stomp) {
     e.hp--; snd(330, 0.16, 'square', 0.05, 2.2); setTimeout(() => snd(660, 0.12, 'sine', 0.06, 1.5), 60);
     puff(e.x, e.y + e.h * 0.6, e.z, [0xffffff, 0xfff09a, e.K.col], 14, 5, 3, 0.5, 1.3); ring(e.x, e.y + 0.2, e.z, 0xffffff, 3 * e.K.s, 0.35);
     if (e.hp <= 0) {
-      e.calm = true; e.stun = 0; e.flip = 0; e.kx = e.kz = 0; e.brows.visible = false; e.flower.visible = true; e.mouth.rotation.z = Math.PI; e.mouth.position.y = 0.6;
+      e.calm = true; e.stun = 0; e.flip = 0; e.kx = e.kz = 0; e.brows.visible = false; e.flower.visible = true; e.mouth.rotation.z = Math.PI; e.mouth.position.y = 0.6; albumAdd(e.kind);
       [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => snd(f, 0.22, 'sine', 0.07), 120 + i * 90));
       puff(e.x, e.y + e.h, e.z, [0xff9fcf, 0xffe97a, 0x9be8a8, 0x8fcfff, 0xffffff], 34, 6, 5, 1, 1.5); ring(e.x, e.y + 0.2, e.z, e.K.happy, 6 * e.K.s, 0.8); ring(e.x, e.y + e.h * 0.6, e.z, 0xffffff, 3.5 * e.K.s, 0.45); fxConfetti(e.x, e.y + e.h, e.z, 30, 5); fxSparkle(e.x, e.y + e.h * 0.6, e.z, [0xffffff, e.K.happy, 0xfff09a], 16, 4, 0.9, 1.2); e.onCalm?.();
     }
@@ -2925,7 +3014,7 @@ function strike(p) {
 }
 // --- cœurs : 3 par joueur. À zéro : bulle de secours 5 s (l'ami la touche pour le sauver), sinon retour au point de passage 5 s plus tard ---
 function damage(p) {
-  if (p.down) return; p.hp--; p.inv = 1.5; p.sqV = -5;
+  if (p.down) return; p.hp--; p.inv = SOFT(p) ? 3 : 1.5; p.sqV = -5; if (SOFT(p)) { p.vel.x *= 0.6; p.vel.z *= 0.6; }
   if (p.hp > 0) { snd(200, 0.25, 'sawtooth', 0.06, 0.5); puff(p.pos.x, p.pos.y + 1.2, p.pos.z, [0xff5c7a, 0xffffff], 8, 3, 3, 0.5, 1.2); return; }
   p.down = 1; p.downT = 5; p.downY = p.pos.y + 0.9; p.vel.set(0, 0, 0); p.dashT = 0; p.pull = null; p.bubble = 0; p.atkT = 0; p.knock = 0; p.latch = false; p.inv = 0; p.gliding = p.casting = false;
   [392, 330, 262].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 130)); puff(p.pos.x, p.pos.y + 1, p.pos.z, [0xff5c7a, 0xffffff, 0xbfeaff], 20, 4, 3, 0.7, 1.3);
@@ -2944,7 +3033,7 @@ function cpRestore(S) {
     if (!s.calm) { e.hp = s.hp; e.x = s.x; e.y = s.y; e.z = s.z; e.g.visible = s.vis; e.k34_gone = s.gone; e.stun = 0; e.flash = 0; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false]; } }
   L.fireflies.forEach((f, i) => { if (!S.ff[i] && f.taken) { f.taken = false; f.g.visible = true; } }); L.collected = S.n;
   if (S.lv != null) L.restore?.(S.lv);
-  players.forEach((p, i) => { p.down = 0; p.hp = 3; p.inv = 2; p.casting = false; p.cpRef = S.g; p.spawn.copy(S.sp[i]); respawn(p, true); p.cam3.target.copy(p.pos); });
+  players.forEach((p, i) => { p.down = 0; p.hp = MH(p); p.inv = 2; p.casting = false; p.cpRef = S.g; p.spawn.copy(S.sp[i]); respawn(p, true); p.cam3.target.copy(p.pos); });
 }
 /** Les indices et consignes s'affichent sans emojis (texte de jeu, pas de pictogrammes). */
 const noEmoji = (t) => String(t).replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/ {2,}/g, ' ').replace(/ ([,.!?:;)])/g, (m, c) => c === ':' || c === ';' || c === '!' || c === '?' ? m : c).replace(/^\s+|\s+$/g, '');
@@ -2958,7 +3047,7 @@ function startWipe() {
 /** Chute dans le vide : compte comme une mise à terre que l'ami ne peut pas secourir ; retour au dernier point de passage après 3,5 s, avec tous ses cœurs. */
 function fallOut(p, quiet) {
   if (p.down) return;
-  p.down = 2; p.downT = 3.5; p.hp = 0; p.vel.set(0, 0, 0); p.dashT = 0; p.pull = null; p.bubble = 0; p.atkT = 0; p.knock = 0; p.latch = false; p.inv = 0; p.gliding = p.casting = false;
+  p.down = 2; p.downT = SOFT(p) ? 1.8 : 3.5; p.hp = 0; p.vel.set(0, 0, 0); p.dashT = 0; p.pull = null; p.bubble = 0; p.atkT = 0; p.knock = 0; p.latch = false; p.inv = 0; p.gliding = p.casting = false;
   p.pos.copy(p.spawn).y += 0.5; p.downY = p.pos.y;
   if (!quiet) [440, 349, 262].forEach((f, i) => setTimeout(() => snd(f, 0.25, 'sine', 0.06), i * 120));
   if (mode === 'solo' && p.id === active && !players[1 - p.id].down) swap();
@@ -2973,10 +3062,10 @@ function downTick(p, dt) {
     p.pos.y += (p.downY + Math.sin(time * 3) * 0.15 - p.pos.y) * Math.min(1, dt * 4);
     if (Math.ceil(was) !== Math.ceil(p.downT)) { snd(880, 0.08, 'sine', 0.05); ring(p.pos.x, p.pos.y + 0.8, p.pos.z, 0xff9fb8, 2.6, 0.4); }
     if (!o.down && Math.hypot(o.pos.x - p.pos.x, o.pos.z - p.pos.z) < 1.9 && Math.abs(o.pos.y - p.pos.y) < 2.8) {
-      p.down = 0; p.hp = 2; p.inv = 2; p.vel.y = 6; p.airJumps = 1; p.airDash = true; [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sine', 0.07), i * 80));
+      p.down = 0; p.hp = SOFT(p) ? 3 : 2; p.inv = 2; p.vel.y = 6; p.airJumps = 1; p.airDash = true; [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sine', 0.07), i * 80));
       puff(p.pos.x, p.pos.y + 0.8, p.pos.z, [0xff9fb8, 0xffffff, 0xfff09a], 26, 6, 3, 0.6, 1.3); ring(p.pos.x, p.pos.y + 0.8, p.pos.z, 0xffffff, 4, 0.4);
-    } else if (p.downT <= 0) { p.down = 2; p.downT = 5; snd(700, 0.12, 'sine', 0.06, 0.4); puff(p.pos.x, p.pos.y + 0.8, p.pos.z, [0xbfeaff, 0xffffff], 24, 6, 2, 0.5, 1.2); }
-  } else if (p.downT <= 0) { p.down = 0; p.hp = 3; p.inv = 2; respawn(p); }
+    } else if (p.downT <= 0) { p.down = 2; p.downT = SOFT(p) ? 2.5 : 5; snd(700, 0.12, 'sine', 0.06, 0.4); puff(p.pos.x, p.pos.y + 0.8, p.pos.z, [0xbfeaff, 0xffffff], 24, 6, 2, 0.5, 1.2); }
+  } else if (p.downT <= 0) { p.down = 0; p.hp = MH(p); p.inv = 2; respawn(p); }
 }
 // --- bogues lancées par les Ronchons tireurs : un tourbillon au bon moment les renvoie à l'expéditeur ---
 const shotGeo = new THREE.IcosahedronGeometry(0.3, 0); shotGeo.userData.lib = true;
@@ -3037,14 +3126,14 @@ function updateEnemies(dt) {
         if (e.wind > 0) { e.wind -= dt; e.sq = -0.6 * (1 - e.wind / 0.6); if (e.wind <= 0) { e.sq = 0.8; if (tg) shoot(e, tg); } }
       } else if (e.K.charge && !(e.K.duo && e.daze > 0)) {
         e.chCd -= dt;
-        if (e.ch === 0 && near && e.chCd <= 0 && Math.hypot(near.pos.x - e.x, near.pos.z - e.z) < 8 && Math.hypot(near.pos.x - e.hx, near.pos.z - e.hz) < e.R + 4) { e.ch = 1; e.chT = 0.75; snd(140, 0.7, 'sawtooth', 0.05, 2.6); }
+        if (e.ch === 0 && near && e.chCd <= 0 && Math.hypot(near.pos.x - e.x, near.pos.z - e.z) < 8 && Math.hypot(near.pos.x - e.hx, near.pos.z - e.hz) < e.R + 4) { e.ch = 1; e.chT = 0.75; e.cSoft = SOFT(near); snd(140, 0.7, 'sawtooth', 0.05, 2.6); }
         if (e.ch === 1) { busy = true; e.chT -= dt; if (near) { e.cdx = near.pos.x - e.x; e.cdz = near.pos.z - e.z; const d = Math.hypot(e.cdx, e.cdz) || 1; e.cdx /= d; e.cdz /= d; e.face = lerpAngle(e.face, Math.atan2(e.cdx, e.cdz), 1 - Math.exp(-12 * dt)); } if (e.chT <= 0) { e.ch = 2; e.chT = 0.55; snd(420, 0.3, 'sawtooth', 0.05, 0.5); } }
-        else if (e.ch === 2) { busy = true; moving = true; e.chT -= dt; e.x += e.cdx * 13 * dt; e.z += e.cdz * 13 * dt; if (Math.random() < 0.7) puff(e.x, e.y + 0.3, e.z, [0xffffff, e.K.col], 1, 1, 0.6, 0.35, 1.2); if (e.chT <= 0) { e.ch = 3; e.chT = 1.3; } }
+        else if (e.ch === 2) { busy = true; moving = true; e.chT -= dt; e.x += e.cdx * (e.cSoft ? 9.1 : 13) * dt; e.z += e.cdz * (e.cSoft ? 9.1 : 13) * dt; if (Math.random() < 0.7) puff(e.x, e.y + 0.3, e.z, [0xffffff, e.K.col], 1, 1, 0.6, 0.35, 1.2); if (e.chT <= 0) { e.ch = 3; e.chT = 1.3; } }
         else if (e.ch === 3) { busy = true; e.chT -= dt; if (e.chT <= 0) { e.ch = 0; e.chCd = 2 + Math.random(); } }
       }
       if (!busy) {
         let tx = e.wx, tz = e.wz, sp = 1.3;
-        if (near && Math.hypot(near.pos.x - e.hx, near.pos.z - e.hz) < e.R + 6 && Math.hypot(near.pos.x - e.x, near.pos.z - e.z) < 11) { tx = near.pos.x; tz = near.pos.z; sp = e.K.sp; }
+        if (near && Math.hypot(near.pos.x - e.hx, near.pos.z - e.hz) < e.R + 6 && Math.hypot(near.pos.x - e.x, near.pos.z - e.z) < 11) { tx = near.pos.x; tz = near.pos.z; sp = e.K.sp * (SOFT(near) ? 0.7 : 1); }
         else { e.wT -= dt; if (e.wT <= 0) { e.wT = 1.5 + Math.random() * 2; const a = Math.random() * 6.283, d = Math.random() * e.R * 0.8; e.wx = e.hx + Math.cos(a) * d; e.wz = e.hz + Math.sin(a) * d; } }
         const dx = tx - e.x, dzz = tz - e.z, d = Math.hypot(dx, dzz);
         if (d > 0.25) { e.x += dx / d * sp * dt; e.z += dzz / d * sp * dt; e.face = lerpAngle(e.face, Math.atan2(dx, dzz), 1 - Math.exp(-8 * dt)); moving = true; }
@@ -6361,7 +6450,7 @@ function showSteps(set, charge, rise = 0) {
   set.forEach((s, i) => {
     const e = clamp(charge * (set.length + 0.5) - i, 0, 1), on = e > (rise ? 0.55 : 0.35), y = s.y - rise * (1 - smooth(e)), was = s.on;
     moveCol(s.col, s.x, on ? y : -999, s.z); if (on !== was || !rise) s.col.dy = 0; s.col.r = on ? s.r * 0.95 : 0.01; s.on = on;
-    s.m.visible = e > 0.02; if (rise) s.m.position.y = y; else s.m.scale.set(e, 0.3 + 0.7 * e, e);
+    s.m.visible = e > 0.02; if (rise) s.m.position.y = y; else { const k = Math.max(e, 0.001); s.m.scale.set(k, 0.3 + 0.7 * e, k); }   // jamais 0 pile : une échelle nulle donne des NaN
     if (on && !was) { puff(s.x, y + 0.2, s.z, set.cols, 8, 3, 2, 0.5, 1); snd(set.f + i * 45, 0.09, 'sine', 0.045, 1.3); }
   });
 }
@@ -10095,6 +10184,174 @@ function buildLevel14() {
   ];
 }
 /* ── NIVEAU 5-3 : fin ── */
+/* ── NIVEAU 9-1 : début ── */
+/* ============================================================
+   NIVEAU BONUS 9-1 — Les Nuages Filants  (monde 1 · Les Jardins du Ciel · débloqué par la luciole dorée du 1-3)
+   Idée : parcours d'adresse. Des nuages qui s'effritent peu après qu'on s'y pose (ils reviennent), des Ronchons à carapace et chargeurs sur les haltes.
+   Pas de luciole, pas de défi (l'économie de la boutique ne bouge pas). Pouvoirs : Bulle / Liane (non requis).
+   ============================================================ */
+function buildLevel9a() {
+  setSky(0x4a9cf0, 0xbfe3ff, 0xfff1d6, 0xb4c0ee, 0xfff0c8, 2.6, 0xf2f6ff);
+  L.powers = ['bulle', 'liane']; L.winPos = [0, 9, -127];
+  const GX = 0, GY = 9, GZ = -127;
+  const cloud = (x, top, z, r, wait) => { const P = bnPad(x, top, z, r, 0xdff0ff, 0xffffff); bnCrumble(P, wait, 2.8); return P; };
+  island(0, 0, 0, 8, { cp: true }); tree(-5, 0, -1, 1, undefined, 'tree_round'); prop('mushroom_cluster', 5.5, 0, 1.5, { s: 0.9, rot: 1.2 });
+  const A = [[3, 0.4, -11.5], [-3, 0.9, -18.5], [3, 1.4, -25.5], [-2.5, 1.9, -32.5]].map(([x, y, z]) => cloud(x, y, z, 2, 1.2));
+  island(0, 2.4, -43, 6, { cp: true }); ronchon(0, 2.4, -43, 'c', 1, 3);
+  const B = [[4, 3.2, -52], [-3, 4, -59], [4, 4.8, -66], [-3, 5.6, -73], [3, 6.4, -80]].map(([x, y, z]) => cloud(x, y, z, 1.7, 1.0));
+  island(0, 7, -91, 6, { cp: true }); ronchon(0, 7, -91, 'm', 2, 3.5); ronchon(-3, 7, -90, 'p', 2, 1.5);
+  const C = [[-3, 7.5, -101], [3, 8, -108], [-2, 8.5, -115]].map(([x, y, z]) => cloud(x, y, z, 1.6, 0.9));
+  island(GX, GY, GZ, 6, { cp: true }); prop('signpost', 3.4, GY, GZ - 2, { rot: -0.3 });
+  backdrop({ rainbow: true, len: 140, far: [[-34, -4, -30, 5], [36, 4, -66, 6], [-38, 10, -104, 5], [34, 14, -140, 6], [16, -6, 26, 4]] });
+  L.hintFn = () => 'Les nuages blancs s\'effritent quand on reste dessus : ne traîne pas, ils reviennent un peu plus tard !';
+  L.update = (dt) => { if (!L.done && atGoal(GX, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'Les nuages filants n\'ont plus de secret pour vous !'; } };
+  L.solution = [
+    { nom: 'Les nuages qui s\'effritent', jouer: async (T) => {
+        await bnHop(T, 0, 3, -11.5, 9); await bnHop(T, 0, -3, -18.5, 9); await bnHop(T, 0, 3, -25.5, 9); await bnHop(T, 0, -2.5, -32.5, 9); await bnHop(T, 0, 0, -40, 9); },
+      ok: () => players[0].pos.z < -38 && players[0].pos.y > 2 },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 2.4, -42); T.tp(0, -1, 2.4, -42); await T.attendre(400); T.tp(0, 0, 7, -90); T.tp(1, 1, 7, -90); await T.attendre(300); T.calmer(); },
+      ok: () => players.every(p => p.pos.z < -85) },
+    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, GX - 1, GY, GZ + 1); T.tp(1, GX + 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 9-1 : fin ── */
+/* ── NIVEAU 9-2 : début ── */
+/* ============================================================
+   NIVEAU BONUS 9-2 — Les Radeaux Pendulaires  (monde 2 · La Vallée des Rivières · débloqué par la luciole dorée du 2-3)
+   Idée : des radeaux qui font des va-et-vient sur la rivière (bnSlide), à prendre au bon moment ; des Ronchons à carapace sur les haltes.
+   ============================================================ */
+function buildLevel9b() {
+  setSky(0x3f9be8, 0x9fdcf5, 0xe6f7e4, 0xb8e6c0, 0xfff4dc, 2.5, 0xffffff);
+  const WY = -1.6, PAL = { grass: 0x86d977, lip: 0x4fb873, dirt: 0xc79a6e, flora: ['bluebell', 'daisy'] }, GZ = -126;
+  L.powers = ['vent', 'glace']; L.winPos = [0, 0, GZ];
+  water(WY);
+  const land = (x, top, z, r, o = {}) => island(x, top, z, r, { depth: top - WY + 2.5, ...PAL, ...o });
+  const raft = (cx, cz, ax, az, per, ph, r = 2.2) => { const P = bnPad(cx, 0, cz, r, 0x9a6f4a, 0xd9b27c); bnSlide(P, cx, 0, cz, ax, az, per, ph); return P; };
+  land(0, 0, 0, 9, { cp: true }); tree(-5, 0, -2, 1.1);
+  raft(0, -14, 5, 0, 7.5, 0); raft(0, -22, 5, 0, 8.5, 2); raft(0, -30, 5, 0, 8, 4);
+  land(0, 0, -42, 5, { cp: true }); ronchon(-1.5, 0, -42, 'p', 1, 2); ronchon(2, 0, -43, 'p', 1, 1.5);
+  raft(-4, -56, 0, 4, 7, 0); raft(4, -65, 0, 4, 7.5, 2); raft(-4, -74, 0, 4, 7, 4);
+  land(0, 0, -88, 5, { cp: true }); ronchon(0, 0, -88, 'c', 2, 3);
+  raft(0, -98, 5.5, 0, 6, 0, 1.9); raft(0, -105, 5.5, 0, 6.5, 2.5, 1.9); raft(0, -112, 5.5, 0, 6, 5, 1.9);
+  land(0, 0, GZ, 7, { cp: true }); prop('signpost', 4, 0, GZ - 2.5, { rot: -0.3 });
+  backdrop({ len: 150, far: [[-30, -4, -20, 5], [34, -2, -60, 6], [-36, 0, -100, 5]] , grass: 0x86d977, lip: 0x4fb873 });
+  L.hintFn = () => 'Les radeaux vont et viennent : attends qu\'ils passent près de toi, puis saute dessus !';
+  L.update = (dt) => { if (!L.done && atGoal(0, 0.1, GZ, 3)) { L.done = true; L.winText = 'Les radeaux pendulaires vous ont menés à bon port !'; } };
+  const rafts = L.colliders.filter(c => c.h === 0.5 && Math.abs(c.top) < 3 && c.r < 2.3);
+  L.solution = [
+    { nom: 'Les radeaux (monter au bon moment)', jouer: async (T) => {
+        const rf = (z) => rafts.find(c => Math.abs(c.z - z) < 0.5), p = () => T.p[0];
+        await T.perso(0); await T.aller(0, 5, -6, 4000); await T.jusqua(() => Math.abs(rf(-14).x - 5) < 0.8 && Math.abs(rf(-14).dx) < 0.04, 12000); await bnHop(T, 0, 5, -14, 9);
+        for (const z of [-22, -30]) { await T.attendre(300); T.tp(0, rf(z).x, 0.3, z); await T.attendre(500); }
+        await T.jusqua(() => Math.abs(rf(-30).x) < 1.2, 12000); await bnHop(T, 0, 0, -39, 9); },
+      ok: () => players[0].pos.z < -36 && players[0].pos.y > -1 },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -41); T.tp(0, -1, 0, -41); await T.attendre(300); T.tp(0, 0, 0, -87); T.tp(1, 1, 0, -87); await T.attendre(300); T.calmer(); },
+      ok: () => players.every(p => p.pos.z < -80) },
+    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, -1, 0, GZ + 1); T.tp(1, 1, 0, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 9-2 : fin ── */
+/* ── NIVEAU 9-3 : début ── */
+/* ============================================================
+   NIVEAU BONUS 9-3 — Les Piliers de Braise  (monde 3 · Le Volcan Ronfleur · débloqué par la luciole dorée du 3-1)
+   Idée : des piliers de basalte qui montent et descendent dans la lave, chacun à son rythme (bnWave) ; Ronchons sur les haltes.
+   ============================================================ */
+function buildLevel9c() {
+  setSky(0x2a2260, 0x8c4474, 0xff9a58, 0xff7a3a, 0xffd8b0, 2.3, 0xb4bcff); m3_init();
+  const LY = -12.5, PAL = { grass: 0x675c78, lip: 0x3e334e, dirt: 0x2c2238, deco: false }, GZ = -132, GY = 4;
+  L.powers = ['eau', 'glace']; L.winPos = [0, GY, GZ];
+  lava(LY);
+  const land = (x, top, z, r, o = {}) => island(x, top, z, r, { depth: top - LY + 2.5, ...PAL, ...o });
+  const pil = (x, z, base, amp, per, ph) => { const P = bnPad(x, base, z, 2, 0x4a3a58, 0x8a7a98, { col: true }); bnWave(P, base, amp, per, ph); return P; };
+  land(0, 0, 2, 8, { cp: true });
+  [[3, -12, 0], [-3, -20, 2.1], [3, -28, 4.2]].forEach(([x, z, ph]) => pil(x, z, -1, 2.5, 5.2, ph));
+  land(0, 0, -38, 5, { cp: true }); ronchon(0, 0, -38, 'c', 1, 3);
+  [[3.5, -48, 0], [-3.5, -56, 1.6], [3.5, -64, 3.2], [-3.5, -72, 4.8], [3.5, -80, 0.8]].forEach(([x, z, ph]) => pil(x, z, 1, 3.5, 4.2, ph));
+  land(0, 2, -92, 5.5, { cp: true }); ronchon(0, 2, -92, 'm', 2, 3.5); ronchon(-3, 2, -91, 'p', 2, 1.5);
+  [[-3, -102, 0], [3, -110, 2], [-3, -118, 4]].forEach(([x, z, ph]) => pil(x, z, 3, 2.5, 3.6, ph));
+  land(0, GY, GZ, 6, { cp: true }); prop('signpost', 3.5, GY, GZ - 2, { rot: -0.3 });
+  L.hintFn = () => 'Les piliers montent et descendent : saute quand ils arrivent à ta hauteur. Attention à la lave !';
+  L.update = (dt) => { if (!L.done && atGoal(0, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'Les piliers de braise se sont inclinés devant vous !'; } };
+  const pils = L.colliders.filter(c => c.h === 0.5 && c.r === 2);
+  const onPil = async (T, z, d0 = 9) => { await T.perso(0); const c = () => pils.find(q => Math.abs(q.z - z) < 0.5); const p = T.p[0];
+    await T.jusqua(() => c().top > p.pos.y - 2.2 && c().top < p.pos.y + 1.2, 9000); await bnHop(T, 0, c().x, z, d0); };
+  L.solution = [
+    { nom: 'Les piliers (sauter au bon moment)', jouer: async (T) => {
+        const pl = (z) => pils.find(q => Math.abs(q.z - z) < 0.5);
+        await T.perso(0); await T.aller(0, 3, -4, 4000); await T.jusqua(() => pl(-12).top > 0.2 && pl(-12).dy > 0, 9000); await bnHop(T, 0, 3, -12, 9);
+        for (const z of [-20, -28]) { await T.attendre(300); T.tp(0, pl(z).x, pl(z).top + 0.3, z); await T.attendre(500); }
+        await T.jusqua(() => pl(-28).top > 1.1, 9000); await bnHop(T, 0, 0, -37, 9); },
+      ok: () => players[0].pos.z < -31 && players[0].pos.y > -0.8 },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -37); T.tp(0, -1, 0, -37); await T.attendre(300); T.tp(0, 0, 2, -91); T.tp(1, 1, 2, -91); await T.attendre(300); T.calmer(); },
+      ok: () => players.every(p => p.pos.z < -85) },
+    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, -1, GY, GZ + 1); T.tp(1, 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 9-3 : fin ── */
+/* ── NIVEAU 9-4 : début ── */
+/* ============================================================
+   NIVEAU BONUS 9-4 — La Ronde des Comètes  (monde 4 · La Mer des Étoiles · débloqué par la luciole dorée du 4-1)
+   Idée : des comètes (plates-formes) qui tournent autour d'une étoile, deux anneaux en sens inverse ; Ronchons chargeurs sur les haltes.
+   ============================================================ */
+function buildLevel9d() {
+  setSky(0x10134a, 0x3a2c86, 0x8468d0, 0x5a50b0, 0xdfe4ff, 2.2, 0xcdd2ff);
+  const GZ = -128, GY = 2; L.powers = ['lueur', 'chant']; L.winPos = [0, GY, GZ];
+  starSea(-22); m4_begin({ seed: 94 });
+  const PAL = { grass: 0x9a9ce6, lip: 0x8682d8, dirt: 0x5a54aa, rock: 0x423c8c, deco: false };
+  const isle = (x, top, z, r, o = {}) => island(x, top, z, r, { ...PAL, ...o });
+  const star = (x, y, z, s) => { const m = M(sphere(s, 16, 12), toonOwn(0xffe08a, { emissive: 0xffc850, emissiveIntensity: 1 }), x, y, z, world, 0, false); m.frustumCulled = false; const gl = glow(0xffe08a, s * 6, 0.5); gl.position.set(x, y, z); world.add(gl); L.tick.push((t) => { m.scale.setScalar(1 + Math.sin(t * 2) * 0.06); }); };
+  const comet = (cx, y, cz, R, per, ph, r = 2.2) => { const P = bnPad(cx + R, y, cz, r, 0x6f62c8, 0xd8d2ff); bnOrbit(P, cx, y, cz, R, per, ph); return P; };
+  isle(0, 0, 2, 10, { cp: true });
+  star(0, 3, -22, 1.2); [0, 2.09, 4.19].forEach(ph => comet(0, 0, -22, 7, 12, ph));
+  isle(0, 0, -42, 6, { cp: true }); ronchon(0, 0, -42, 'm', 1, 3.5);
+  star(0, 3, -64, 1.4); [0, 2.09, 4.19].forEach(ph => comet(0, 0, -64, 9, 14, ph)); [0, 3.14].forEach(ph => comet(0, 0, -64, 4.5, -9, ph, 1.8));
+  isle(0, 2, -86, 6, { cp: true }); ronchon(0, 2, -86, 'c', 2, 3);
+  star(0, 5, -106, 1.2); [0, 1.57, 3.14, 4.71].forEach(ph => comet(0, 2, -106, 8, 9, ph, 1.9));
+  isle(0, GY, GZ, 6, { cp: true }); prop('signpost', 3.5, GY, GZ - 2, { rot: -0.3 });
+  m4_end();
+  L.hintFn = () => 'Les comètes tournent autour de l\'étoile : saute dessus quand elles passent près de toi, puis lâche-les au bon endroit.';
+  L.update = (dt) => { if (!L.done && atGoal(0, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'La ronde des comètes vous a adoptés !'; } };
+  const orb = L.colliders.filter(c => c.h === 0.5 && c.r < 2.3);
+  const ride = async (T, cz, y, Rin, target, from) => { await T.perso(0); const p = T.p[0]; if (from) await T.aller(0, from[0], from[1], 4000);
+    let c = null; await T.jusqua(() => (c = orb.find(q => Math.abs(q.top - y) < 0.2 && Math.hypot(q.x, q.z - cz) > Rin && Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 9.5 && q.z < p.pos.z - 2)), 25000); await bnHop(T, 0, c.x, c.z, 9);
+    await T.jusqua(() => Math.hypot(target[0] - p.pos.x, target[1] - p.pos.z) < 8.5 && p.grounded, 25000); await bnHop(T, 0, target[0], target[1], 9); };
+  L.solution = [
+    { nom: 'La première ronde (sauter sur une comète, puis sur la halte)', jouer: async (T) => { await T.perso(0); let c = null; await T.jusqua(() => (c = orb.find(q => Math.abs(q.top) < 0.2 && q.z < -27.5 && q.z > -29 && q.x * q.dx < 0 === false && Math.abs(q.x) < 3)), 25000); T.tp(0, c.x, 0.3, c.z); await T.attendre(250); await bnHop(T, 0, 0, -39, 9); },
+      ok: () => players[0].pos.z < -38 && players[0].pos.y > -1 },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -41); T.tp(0, -1, 0, -41); await T.attendre(300); T.tp(0, 0, 2, -85); T.tp(1, 1, 2, -85); await T.attendre(300); T.calmer(); },
+      ok: () => players.every(p => p.pos.z < -80) },
+    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, -1, GY, GZ + 1); T.tp(1, 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 9-4 : fin ── */
+/* ── NIVEAU 9-5 : début ── */
+/* ============================================================
+   NIVEAU BONUS 9-5 — Les Glissades de Givre  (monde 5 · Les Cimes de Givre · débloqué par la luciole dorée du 5-1)
+   Idée : tout glisse. Une patinoire, des icebergs flottants glissants, des Ronchons tireurs et chargeurs sur les haltes enneigées.
+   ============================================================ */
+function buildLevel9e() {
+  const GZ = -144, GY = 3;
+  w5_begin({ seed: 95 }); L.powers = ['vent', 'glace']; L.winPos = [0, GY, GZ];
+  w5_isle(0, 0, 0, 8, { cp: true });
+  w5_isle(0, 0, -24, 10); w5_rink(0, [[0, -24, 8]]);
+  [[-3, -42, 0], [3, -49, 0.2], [-3, -56, 0.4], [3, -63, 0.1]].forEach(([x, z, b]) => w5_ice(x, 0, z, 2.5, { float: true, bob: 0.25 + b * 0.2, period: 3.5 + b * 3 }));
+  w5_isle(0, 0, -76, 7, { cp: true }); ronchon(-4, 0, -75, 't', 1, 0.1); ronchon(4, 0, -77, 't', 1, 0.1); w5_snow(0, 0, -76, 2);
+  w5_isle(0, 1, -98, 13); w5_rink(1, [[0, -98, 10.5]]); w5_snow(0, 1, -98, 1.8); ronchon(-6, 1, -100, 'm', 2, 4); ronchon(6, 1, -96, 'm', 2, 4);
+  [[3, 1.6, -117], [-3, 2.2, -124], [3, 2.8, -131]].forEach(([x, y, z]) => w5_ice(x, y, z, 2.4, { float: true, bob: 0.2, period: 4 }));
+  w5_isle(0, GY, GZ, 7, { cp: true }); w5_pad(0, GY, GZ, 3.4);
+  w5_end();
+  L.hintFn = () => 'Ça glisse ! Freine en lâchant la direction, et renvoie les bogues des tireurs avec le tourbillon.';
+  L.update = (dt) => { if (!L.done && atGoal(0, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'Les glissades de givre n\'ont pas fait trembler vos patins !'; } };
+  L.solution = [
+    { nom: 'La patinoire et les icebergs', jouer: async (T) => { await bnHop(T, 0, 0, -20, 9); await T.aller(0, 0, -31, 4000); await bnHop(T, 0, -3, -42, 9);
+        for (const [x, z] of [[3, -49], [-3, -56], [3, -63]]) { await T.attendre(300); T.tp(0, x, 0.3, z); await T.attendre(600); } await T.aller(0, 0, -70, 3000); T.tp(0, 0, 0.1, -75); await T.attendre(300); },
+      ok: () => players[0].pos.z < -70 && players[0].pos.y > -1 },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -75); T.tp(0, -1, 0, -75); await T.attendre(300); T.tp(0, 0, 1.6, -97); T.tp(1, 1, 1.6, -97); await T.attendre(300); T.calmer(); },
+      ok: () => players.every(p => p.pos.z < -90) },
+    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); await T.jusqua(() => !L.wipe, 6000); players.forEach(p => { p.hp = 3; p.down = 0; p.inv = 3; }); T.tp(0, -1, GY + 0.5, GZ + 1); T.tp(1, 1, GY + 0.5, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 9-5 : fin ── */
 const WORLDS = ['Les Jardins du Ciel', 'La Vallée des Rivières', 'Le Volcan Ronfleur', 'La Mer des Étoiles', 'Les Cimes de Givre'];
 const LEVELS = [
   { world: 0, tuto: true, name: 'Le Jardin des Premiers Pas', build: buildLevel0, tune: 0 },
@@ -10118,6 +10375,11 @@ const LEVELS = [
   { world: 4, name: 'Les Grottes de Cristal Bleu', build: buildLevel13, tune: 5 },
   { world: 4, name: 'La Crête des Bourrasques', build: buildLevel14, tune: 5 },
   { world: 4, name: 'Le Sommet des Aurores', build: buildLevel5d, tune: 5 },
+  { world: 0, bonus: true, name: 'Les Nuages Filants', par: 110, build: buildLevel9a, tune: 0 },
+  { world: 1, bonus: true, name: 'Les Radeaux Pendulaires', par: 110, build: buildLevel9b, tune: 2 },
+  { world: 2, bonus: true, name: 'Les Piliers de Braise', par: 120, build: buildLevel9c, tune: 3 },
+  { world: 3, bonus: true, name: 'La Ronde des Comètes', par: 120, build: buildLevel9d, tune: 4 },
+  { world: 4, bonus: true, name: 'Les Glissades de Givre', par: 130, build: buildLevel9e, tune: 5 },
 ];
 /** Lucioles ajoutées (posées sur des sols près du parcours) pour que lucioles + bonus des défis = prix total de la boutique (1 056). Clés : indice dans LEVELS. */
 const EXTRA_FLY = {"1":[[0,1.5,4.95],[7.27,10,-88.04],[4.4,10.5,-78],[0.54,2,-27.67],[4.95,1.5,0],[-4.95,1.5,0],[0,10.5,-82.4],[-3.11,7.5,-34.89],[0,20.5,-98.78],[-3.7,20.5,-107.69],[3.69,20.5,-107.7],[0,10.5,-73.6],[3.11,7.5,-41.11],[3.5,1.5,3.5],[-3.5,1.5,3.5],[-3.5,1.5,-3.5],[3.5,1.5,-3.5],[0,7.5,-33.6],[0,7.5,-42.4],[3.11,10.5,-74.89],[3.11,10.5,-81.11],[0.54,2,-24.33],[-3.69,20.5,-100.31],[4.73,10,-89.96],[4.4,7.5,-38]],"2":[[3.85,8.5,-21],[3.5,1.5,-3.5],[3.31,21.5,-98.31],[-3.5,1.5,-3.5],[0,8.5,-24.85],[0,8.5,-17.15],[0,21.5,-90.33],[-2.72,21.5,-51.78],[3.5,1.5,3.5],[-3.31,21.5,-91.69],[0,21.5,-99.67],[0,21.5,-50.65],[-2.72,8.5,-23.72],[2.72,8.5,-23.72],[-2.72,8.5,-18.28],[2.72,8.5,-18.28],[4.68,21.5,-95],[0,1.5,4.95],[-3.31,21.5,-98.31],[3.85,21.5,-54.5],[-4.95,1.5,0]],"3":[[1.54,11.7,-213],[0,11.7,-123.15],[4.25,2.7,-97.62],[-3.5,11.7,-156.5],[0,1.5,4.95],[3.89,2.7,-108.11],[-7.7,11.7,-234],[5.44,11.7,-228.56],[-3.11,2.7,-79.89],[3.5,2.7,-40.5],[-3.89,2.7,-108.11]],"4":[[0,8,-310.8],[0,1.6,4.95],[4.4,8,-120],[0,8,-293.2],[-4.4,8,-158],[4.4,8,-200],[0,1.6,-69.6]],"5":[[7.47,5.1,-182.34],[-4.67,1.5,-337.67],[3.5,1.5,-78.5],[0,1.5,5.5],[-5.5,1.5,-288],[-6.67,5.1,-1.15],[-4.67,1.5,-328.33],[-4.4,1.5,-32],[3.5,1.5,-187.5],[4.67,1.5,-337.67],[5.5,1.5,0],[3.5,1.5,-180.5],[0,1.5,-282.5],[0,1.5,-293.5],[0,1.5,-36.4]],"6":[[-9.76,1.5,-68.64],[-0.56,1.5,-279.07],[-6.6,8.5,-350],[5.33,3.5,-116.9],[0,1.5,5.5],[-0.24,1.5,-71.36],[0,1.5,-256.5],[3.5,8.5,-353.1],[-3.5,1.5,-22.5],[-0.62,3.5,-156.82],[1.1,3.5,-111.33],[5.5,1.5,0],[-5.5,1.5,0],[10.9,3.5,-112.67],[2.07,10.5,-181.62]],"7":[[5.44,1.5,-227.45],[5.06,1.5,-166.94],[-5.44,1.5,-216.55],[6.05,1.5,-126],[-3.89,1.5,-84.89],[-6.05,1.5,0],[2.5,1.5,-179.15],[-5.45,1.5,-227.44],[16.99,4.5,-114.35],[17.01,4.5,-131.65],[0,1.5,-119.95],[-3.89,1.5,-77.11],[-4.95,7.5,-242],[3.89,1.5,-32.11],[0,1.5,-132.05],[-3.89,1.5,-39.89],[0,1.5,-214.3],[7.7,1.5,-222],[-7.7,1.5,-222]],"8":[[0,1.5,-72.12],[2.5,11.5,-285.7],[1,1.5,-13.5],[-3.89,6.5,-170.11],[7.7,11.5,-278],[-7.7,11.5,-278],[2.92,1.5,-65.08]],"9":[[-5.45,-8.5,-41.44],[5.44,-8.5,-30.56],[-3.5,-6.5,-99.5],[6.53,5.9,-127.89],[-2.72,11.5,-120.72],[-39.7,-4.5,-71.07],[39.7,-4.5,-71.07],[44.93,-8.5,-39.7],[-3.11,1.5,5.11],[-3.5,-6.5,-92.5],[3.5,-6.5,-99.5],[-47.7,-8.5,-41.62],[-44.93,-4.5,-67.7],[44.93,-4.5,-67.7],[0,-8.5,-43.7],[7.7,-8.5,-36],[-7.7,-8.5,-36],[0,-8.5,-28.3]],"10":[[0.54,1.5,-74.33],[0,1.5,-63.4],[5.06,1.5,-24.94],[-5.06,1.5,-35.06],[-2.72,1.5,6.72],[-16.63,-1.3,-30.23],[-30.44,-1.3,-30.54],[-23.46,14.5,-51.69],[-8.26,1.62,-39.78],[0,1.5,-37.15],[-7.15,1.5,-30],[0,1.5,-22.85],[-18.31,14.5,-53.46],[2.72,1.5,6.72],[7.15,1.5,-30],[32.51,1.5,-34.94]],"11":[[18.42,1.9,-14.72],[-17.2,2.1,-13.63],[0,1.5,-50.1],[4.67,1.5,-29.33],[-4.67,1.5,-38.67],[-0.6,1.5,-15.54],[-2.72,1.5,6.72],[2.72,1.5,6.72],[16.44,1.9,-9.73],[-17.58,2.1,-8.28],[0,1.5,-40.6],[6.6,1.5,-34],[0,1.5,-27.4],[17.93,5.5,-208.02],[23.57,5,-58.69]],"12":[[14.33,48.5,-82.32],[-14.33,48.5,-82.32],[-4.28,48.5,-94.28],[14.33,48.5,-96.32],[6.05,48.5,-90],[-13.81,48.5,-98.57],[-11.97,6.5,-9.27],[-4.28,48.5,-85.72],[-2.53,1.5,4.53],[0.44,16.5,-52.23],[21.06,26.5,-17.72],[8.43,37.5,-19.03],[-2.53,1.5,-0.53],[0.23,16.5,-47.56],[-10.02,6.5,-4.73],[-4.23,16.5,-52.44]],"13":[[-5.45,39.5,-227.44],[-3.5,13.5,-115.5],[7.7,39.5,-222],[-52.11,28.5,-183.95],[52.11,28.5,-183.95],[-3.89,1.5,-1.89],[2.72,13.5,-45.28],[-3.89,1.5,5.89],[-7.96,57.5,-296.74],[3.5,13.5,-115.5],[-1,13.5,-108.5],[3.89,1.5,-1.89],[52.32,15.5,-147.14],[-58.05,28.5,-182.11],[58.05,28.5,-182.11],[-53.95,28.5,-189.89]],"14":[[13.68,19.25,-93.07],[0.61,22,-110.12],[2.85,28.5,-74.37],[-12.2,28.5,-76.18],[18.12,28.5,-73.78],[34.72,28.5,-96.83],[-34.72,28.5,-96.83]],"15":[[-3.5,5.8,-118.5],[3.5,5.8,-125.5],[-3.11,1.2,-35.89],[-3.5,1.2,3.5],[-3.11,4.2,-73.89],[3.11,11.8,-145.89],[3.11,1.2,-42.11],[0,1.2,-4.95],[3.11,4.2,-80.11],[0,11.8,-153.4],[0,5.8,-117.05],[4.95,5.8,-122]],"16":[[-0.6,22.5,-211.04],[4.67,53.5,-223.33],[-6.6,53.5,-228],[-15.64,40.1,-217.62],[15.53,48.6,-216.23],[9.28,24.1,-213.21],[15.38,51.8,-236.6],[0.14,33,-245.25],[15.55,29.2,-236.37],[15.92,26,-218.9]],"17":[[-3.31,5.2,-162.69]],"18":[[-2.33,-14.6,-137.33],[4.73,-24.9,-233],[4.95,1.4,0],[-4.95,1.4,0],[-4.73,-24.9,-233],[0,1.4,-4.95],[2.33,-14.6,-132.67],[0,1.4,4.95],[0,-24.9,-228.27],[5.28,-4.9,-46]],"19":[[0.43,15.2,-161.47],[-0.2,10.4,-100.17],[6.67,18.6,-277.77]],"20":[[0,7.3,-285.6],[8.55,7.2,-312.56],[0,1.8,4.95],[-3.48,2,-155.34],[-0.61,1.8,-73.32],[8.93,2,-137.75],[3.5,1.8,-108.5],[-8.56,7.2,-312.56],[4.3,7.2,-207.71],[0,1.8,-116.95]]};
@@ -10127,8 +10389,8 @@ function loadLevel(i) {
   world = new THREE.Group(); scene.add(world);
   for (const k in L) delete L[k];   // aucun reste du niveau précédent (états g51, w5, cercle d'arrivée, grand final…)
   Object.assign(L, { solution: null, colliders: [], plates: [], fireflies: [], targets: [], tick: [], tufts: [], hints: [], powers: [], update: null, done: false, winT: 0, winShown: false, winPos: [0, 0, 0], winText: '', collected: 0, waterY: null, enemies: [], statics: [], onStrike: null, cull: [], sockets: [], arches: null, mirrors: [], emitters: [], receivers: [], seeds: [], shots: [], tipT: 7, lava: false, volc: null, jets: [], rayMax: 70, hintFn: null, lavaM: null, onStrike: null, grav: 1, playerHook: null });
-  seed = 1234 + i * 977; curLevel = i; plain = false; LEVELS[i].build(); (EXTRA_FLY[i] || []).forEach(q => firefly(q[0], q[1], q[2])); finishLevel(); setTheme(LEVELS[i].tune ?? LEVELS[i].world);
-  players.forEach((p, k) => { p.spawn.set(k ? 1.3 : -1.3, 0, 3); respawn(p, true); p.rot = p.face = Math.PI; p.cam3.yaw = 0; p.cam3.pitch = TUNE.camPitch; p.cam3.target.copy(p.pos); p.powCd = 0; p.latch = false; p.atkT = p.inv = p.knock = 0; p.hp = 3; p.down = 0; p.carry = null; p.tpCd = 0; p.cpRef = null; });
+  seed = 1234 + i * 977; curLevel = i; plain = false; LEVELS[i].build(); (EXTRA_FLY[i] || []).forEach(q => firefly(q[0], q[1], q[2])); bnGold(i); finishLevel(); setTheme(LEVELS[i].tune ?? LEVELS[i].world);
+  players.forEach((p, k) => { p.spawn.set(k ? 1.3 : -1.3, 0, 3); respawn(p, true); p.rot = p.face = Math.PI; p.cam3.yaw = 0; p.cam3.pitch = TUNE.camPitch; p.cam3.target.copy(p.pos); p.powCd = 0; p.latch = false; p.atkT = p.inv = p.knock = 0; p.hp = MH(p); p.down = 0; p.carry = null; p.tpCd = 0; p.cpRef = null; });
   L.cpS = cpSnap(null); L.cpG = null; L.wipe = null; $('wipe').classList.remove('on'); $('wipe').style.display = 'none';
   refreshTags(); precompile();
 }
@@ -10529,7 +10791,7 @@ addEventListener('keydown', e => {
   inpFrame++;   // les entrées en cache de l'image ne sont plus valables
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.code) && !settingsOpen) e.preventDefault();
   if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'Escape') { if (!settingsOpen && $('shop').style.display === 'flex') closeShop(); else settingsOpen ? closeSettings() : openSettings(); return; }
+  if (e.code === 'Escape') { if (state === 'fin') { endFin(); return; } if (!settingsOpen && $('shop').style.display === 'flex') closeShop(); else if (!settingsOpen && $('album').style.display === 'flex') closeAlbum(); else settingsOpen ? closeSettings() : openSettings(); return; }
   if (state !== 'play' || settingsOpen) return;
   if (e.code === 'Tab') swap();
   if (e.code === 'KeyR' || (e.code === 'KeyU' && mode === 'duo')) { const p = players[mode === 'solo' ? active : e.code === 'KeyU' ? 1 : 0]; if (!p.down) respawn(p); }
@@ -10567,8 +10829,8 @@ function inputCalc(i) {
 }
 /* --- curseur de manette pour le menu, la carte, les paramètres et l'écran de victoire --- */
 let uiFocus = null; const uiRep = [0, 0], uiDir = [null, null];
-function uiLayer() { return settingsOpen ? $('settings') : $('shop').style.display === 'flex' ? $('shop') : $('map').style.display === 'flex' ? $('map') : $('win').style.display === 'flex' ? $('win') : state === 'menu' ? $('menu') : null; }
-function uiSet(e) { if (uiFocus !== e) uiFocus?.classList.remove('padfocus'); uiFocus = e; if (e) { e.classList.add('padfocus'); { const box = e.closest('#shop .card'), it = e.closest('.sitem') || e;   // boutique : on montre tout l'article (vignette comprise), et le haut du panneau pour la première rangée
+function uiLayer() { return settingsOpen ? $('settings') : $('shop').style.display === 'flex' ? $('shop') : $('album').style.display === 'flex' ? $('album') : $('map').style.display === 'flex' ? $('map') : $('win').style.display === 'flex' ? $('win') : state === 'menu' ? $('menu') : null; }
+function uiSet(e) { if (uiFocus !== e) uiFocus?.classList.remove('padfocus'); uiFocus = e; if (e) { e.classList.add('padfocus'); { const box = e.closest('#shop .card, #album .card'), it = e.closest('.sitem') || e;   // boutique : on montre tout l'article (vignette comprise), et le haut du panneau pour la première rangée
     if (box) { const r = it.getBoundingClientRect(), rb = box.getBoundingClientRect(), first = box.querySelector('.sitem'); if (first && Math.abs(it.getBoundingClientRect().top - first.getBoundingClientRect().top) < 8) box.scrollTop = 0; else if (r.top < rb.top + 6) box.scrollTop += r.top - rb.top - 10; else if (r.bottom > rb.bottom - 6) box.scrollTop += r.bottom - rb.bottom + 10; } else e.scrollIntoView({ block: 'nearest' }); } if (e.closest('#shop')) shopPreview(e.dataset.buy || ''); } }
 function uiItems() { const layer = uiLayer(); return layer ? [...layer.querySelectorAll('button, input, select')].filter(e => !e.disabled && e.offsetParent !== null) : []; }
 function uiCurrent(items) {
@@ -10596,13 +10858,13 @@ function pollPads() {
   pads.slice(0, 2).forEach((gp, i) => {
     const b = (n) => !!gp.buttons[n]?.pressed, pv = padPrev[i], now = { a: b(0), bb: b(1), y: b(3), sel: b(8), st: b(9), l: b(14), r: b(15), u: b(12), d: b(13) };
     const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, dir = now.l || ax < -0.6 ? 'l' : now.r || ax > 0.6 ? 'r' : now.u || ay < -0.6 ? 'u' : now.d || ay > 0.6 ? 'd' : null, layer = uiLayer();
-    if (now.st && !pv.st) settingsOpen ? closeSettings() : openSettings();
+    if (now.st && !pv.st) state === 'fin' ? endFin() : settingsOpen ? closeSettings() : openSettings();
     else if (layer) {   // menus : croix ou stick = déplacer le curseur, A = valider, B = retour
       const t = performance.now();
       if (dir && (dir !== uiDir[i] || t > uiRep[i])) { uiRep[i] = t + (dir !== uiDir[i] ? 380 : 150); uiNav(dir === 'r' ? 1 : dir === 'l' ? -1 : 0, dir === 'd' ? 1 : dir === 'u' ? -1 : 0); }
       uiDir[i] = dir;
       if (now.a && !pv.a) uiPress();
-      if (now.bb && !pv.bb) { if (settingsOpen) closeSettings(); else if (layer === $('map')) closeMap(); else if (layer === $('shop')) closeShop(); }
+      if (now.bb && !pv.bb) { if (settingsOpen) closeSettings(); else if (layer === $('map')) closeMap(); else if (layer === $('shop')) closeShop(); else if (layer === $('album')) closeAlbum(); }
     } else { if (now.y && !pv.y) swap(); if (now.sel && !pv.sel && !players[mode === 'solo' ? active : i].down) respawn(players[mode === 'solo' ? active : i]); }
     padPrev[i] = now;
   });
@@ -10617,6 +10879,7 @@ for (const i of [0, 1]) {
     <div class="lbl">Légume</div><div class="row"><button class="ar" data-k="veg" data-i="${i}" data-d="-1">◀</button><span id="veg${i}"></span><button class="ar" data-k="veg" data-i="${i}" data-d="1">▶</button></div>
     <div class="lbl">Accessoire</div><div class="row"><button class="ar" data-k="acc" data-i="${i}" data-d="-1">◀</button><span id="acc${i}"></span><button class="ar" data-k="acc" data-i="${i}" data-d="1">▶</button></div>
     <div class="lbl">Arme</div><div class="row"><button class="ar" data-k="wpn" data-i="${i}" data-d="-1">◀</button><span id="wpn${i}"></span><button class="ar" data-k="wpn" data-i="${i}" data-d="1">▶</button></div>
+    <div class="lbl">Difficulté</div><div class="row"><button class="ar" data-k="soft" data-i="${i}" data-d="1">◀</button><span id="soft${i}"></span><button class="ar" data-k="soft" data-i="${i}" data-d="1">▶</button></div>
     <div class="lbl" id="olbl${i}" style="display:none">Tenue</div><div class="row" id="orow${i}" style="display:none"><button class="ar" data-k="out" data-i="${i}" data-d="-1">◀</button><span id="out${i}"></span><button class="ar" data-k="out" data-i="${i}" data-d="1">▶</button></div>`;
   $('set' + i).innerHTML = `<b>${NAMES[i]} · joueur ${i + 1}</b>
     <label><span style="flex:1 1 100%">Sensibilité caméra <b style="display:inline;color:var(--vi2)" id="sensV${i}"></b></span><input type="range" id="sens${i}" min="0.3" max="2.5" step="0.1" style="width:100%"></label>
@@ -10642,7 +10905,7 @@ const WDECO = [
   '<svg class="deco" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice"><path d="M250 16a20 20 0 1 0 16 36a16 16 0 1 1 -16-36z" fill="#fff6c8"/><g fill="#fff"><circle cx="150" cy="30" r="2.2"/><circle cx="190" cy="80" r="1.8"/><circle cx="120" cy="90" r="2"/><circle cx="290" cy="90" r="2.4"/><circle cx="210" cy="20" r="1.6"/><path d="M170 50l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M270 100l1.6 5 5 1.6-5 1.6-1.6 5-1.6-5-5-1.6 5-1.6z"/></g></svg>',
   '<svg class="deco" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice"><path d="M120 120L190 40L222 78L250 28L300 96V120z" fill="#9fd0f0"/><path d="M190 40l-16 18 12-4 8 8 8-10 8 6zM250 28l-14 20 10-4 8 8 8-8 10 8z" fill="#fff"/><g fill="#fff"><circle cx="140" cy="30" r="2.4"/><circle cx="110" cy="62" r="1.8"/><circle cx="168" cy="18" r="1.6"/><circle cx="284" cy="30" r="2"/></g></svg>',
 ];
-const prog = { done: {}, best: {}, tot: {}, all: false, spent: 0, owned: [], vegs: [], weapons: [], outfits: [], ch: {}, bonus: 0 };   // ch[niveau] : défis réussis (1 lucioles, 2 sans retour, 4 chrono) ; bonus : lucioles de boutique gagnées par les défis
+const prog = { done: {}, best: {}, tot: {}, all: false, spent: 0, owned: [], vegs: [], weapons: [], outfits: [], ch: {}, bonus: 0, album: [], gold: {} };   // ch[niveau] : défis réussis (1 lucioles, 2 sans retour, 4 chrono) ; bonus : lucioles de boutique gagnées par les défis
 try {
   const raw = localStorage.getItem('pimlou-save-v1');
   if (raw) { const o = JSON.parse(raw); for (const k in prog) if (k in o) prog[k] = o[k]; }
@@ -10651,12 +10914,12 @@ try {
 const saveProg = () => { try { localStorage.setItem('pimlou-save-v1', JSON.stringify(prog)); } catch (e) {} };
 if (!localStorage.getItem('pimlou-save-v1')) saveProg();
 progReady = true; for (const i of [0, 1]) { const c = opts.chars[i]; if (!vegOK(c.veg)) c.veg = i ? 0 : 1; if (c.acc && !accOK(c.acc)) c.acc = 0; c.wpn = wpnOK(c.wpn) ? (c.wpn | 0) % WPNS.length : 0; c.outfit = outfitOK(c.outfit) ? (c.outfit | 0) % OUTFITS.length : 0; if (c.acc || c.veg > 1 || c.wpn || c.outfit) setChar(i); }
-const unlocked = (i) => prog.all || i === 0 || LEVELS[i].tuto || LEVELS[i - 1].tuto || !!prog.done[LEVELS[i - 1].name];   // le tutoriel (0-0) est facultatif : il ne bloque pas le 1-1
-const lvlTag = (i) => LEVELS[i].tuto ? '0-0' : (LEVELS[i].world + 1) + '-' + LEVELS.slice(0, i + 1).filter(l => l.world === LEVELS[i].world && !l.tuto).length;
+const unlocked = (i) => LEVELS[i].bonus ? bnOpen(i) : prog.all || i === 0 || LEVELS[i].tuto || LEVELS[i - 1].tuto || !!prog.done[LEVELS[i - 1].name];   // le tutoriel (0-0) est facultatif : il ne bloque pas le 1-1
+const lvlTag = (i) => LEVELS[i].tuto ? '0-0' : LEVELS[i].bonus ? 'Bonus' : (LEVELS[i].world + 1) + '-' + LEVELS.slice(0, i + 1).filter(l => l.world === LEVELS[i].world && !l.tuto).length;
 /** Défis : 3 étoiles par niveau (1 = toutes les lucioles, 2 = sans retour en arrière, 4 = chrono). Le tutoriel n'a pas de chrono ; un niveau sans luciole n'a pas le défi des lucioles. */
 const PAR_W = [170, 190, 220, 240, 290];   // chrono cible par défaut selon le monde (secondes)
 const parOf = (i) => LEVELS[i].par ?? PAR_W[LEVELS[i].world] ?? 600;
-const defisFor = (i) => { const l = LEVELS[i], ks = []; if (prog.tot[l.name] !== 0) ks.push('fly'); ks.push('wipe'); if (!l.tuto) ks.push('time'); return ks; };
+const defisFor = (i) => { const l = LEVELS[i], ks = []; if (l.bonus) return ks; if (prog.tot[l.name] !== 0) ks.push('fly'); ks.push('wipe'); if (!l.tuto) ks.push('time'); return ks; };
 const DEFI_BIT = { fly: 1, wipe: 2, time: 4 };
 const fmtT = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const starMax = () => LEVELS.reduce((a, l, i) => a + defisFor(i).length, 0);
@@ -10670,18 +10933,18 @@ function recordWin() {
   L.chRes = { keys: defisFor(curLevel), had, okNow, t, par, wipes: L.wipes | 0 };
   const bonusTxt = nNew ? ' +' + 5 * nNew + ' lucioles : ' + (nNew > 1 ? nNew + ' défis réussis' : 'défi réussi') + '.' : '';
   const gain = flyTotal() - f0, accTxt = gain > 0 ? ' +' + gain + ' lucioles pour la boutique (' + wallet() + ' à dépenser).' : '';
-  const nxt = LEVELS[curLevel + 1];
+  const nxt = LEVELS[curLevel].bonus ? null : LEVELS[nextLv(curLevel)];
   return (rec ? ' Nouveau record de lucioles !' : '') + accTxt + bonusTxt + (first && nxt ? (nxt.world !== LEVELS[curLevel].world ? ' Un nouveau monde s\'ouvre : ' + WORLDS[nxt.world] + ' !' : ' Niveau ' + lvlTag(curLevel + 1) + ' débloqué !') : '');
 }
-function renderMap() {
-  const nDone = LEVELS.filter(l => prog.done[l.name]).length, nFly = LEVELS.reduce((a, l) => a + (prog.best[l.name] || 0), 0);
-  $('mapSum').innerHTML = `<span>${nDone} / ${LEVELS.length} niveaux terminés</span><span class="pbar"><i style="width:${Math.round(100 * nDone / LEVELS.length)}%"></i></span><span>✨ ${nFly} lucioles</span><span class="stot">★ ${starTotal()} / ${starMax()} étoiles</span>`;
+function renderMap() { refreshSeed();
+  const VL = LEVELS.filter((l, i) => bnOpen(i)), nDone = VL.filter(l => prog.done[l.name]).length, nFly = LEVELS.reduce((a, l) => a + (prog.best[l.name] || 0), 0);
+  $('mapSum').innerHTML = `<span>${nDone} / ${VL.length} niveaux terminés</span><span class="pbar"><i style="width:${Math.round(100 * nDone / VL.length)}%"></i></span><span>✨ ${nFly} lucioles</span><span class="stot">★ ${starTotal()} / ${starMax()} étoiles</span>`;
   $('mapBody').innerHTML = [[-1, 'Premiers pas'], ...WORLDS.map((w, wi) => [wi, w])].map(([wi, w]) => {   // monde 0 = le tutoriel
-    const ids = LEVELS.map((l, i) => i).filter(i => wi < 0 ? LEVELS[i].tuto : LEVELS[i].world === wi && !LEVELS[i].tuto); if (!ids.length) return '';
+    const ids = LEVELS.map((l, i) => i).filter(i => bnOpen(i) && (wi < 0 ? LEVELS[i].tuto : LEVELS[i].world === wi && !LEVELS[i].tuto)); if (!ids.length) return '';
     const open = unlocked(ids[0]), fin = ids.filter(i => prog.done[LEVELS[i].name]).length;
     return `<div class="wband w${(wi + 4) % 4}${open ? '' : ' lock'}" style="--i:${wi + 1};background:${WGRAD[(wi + WGRAD.length) % WGRAD.length]}">${WDECO[(wi + WDECO.length) % WDECO.length]}<h3><span><span class="wn">${wi < 0 ? "🌱" : WICON[wi % WICON.length]}</span>Monde ${wi + 1} · ${w}</span><small>${open ? fin + ' / ' + ids.length + (fin === ids.length ? ' ⭐' : '') : '🔒 Termine le monde précédent'}</small></h3><div class="nodes">` + ids.map(i => {
       const l = LEVELS[i], d = prog.done[l.name], u = unlocked(i), b = prog.best[l.name], t = prog.tot[l.name], gold = d && t && b >= t;
-      return `<button class="node${d ? ' done' : ''}${gold ? ' gold' : ''}${u ? '' : ' lock'}${i === opts.level ? ' cur' : ''}" data-lv="${i}" ${u ? '' : 'disabled'}><div class="dot">${u ? (gold ? '⭐' : d ? '✓' : lvlTag(i)) : '🔒'}</div>${lvlTag(i)} · ${l.name}<small>${d ? (t ? '✨ ' + (b || 0) + ' / ' + t : 'Terminé · lucioles à compter') : u ? 'À découvrir' : ''}</small><span class="nst">${defisFor(i).map(k => `<i class="${(prog.ch[l.name] | 0) & DEFI_BIT[k] ? 'g' : ''}">★</i>`).join('')}</span></button>`;
+      return `<button class="node${d ? ' done' : ''}${gold ? ' gold' : ''}${u ? '' : ' lock'}${i === opts.level ? ' cur' : ''}" data-lv="${i}" ${u ? '' : 'disabled'}><div class="dot">${u ? (gold ? '⭐' : d ? '✓' : LEVELS[i].bonus ? 'B' : lvlTag(i)) : '🔒'}</div>${lvlTag(i)} · ${l.name}<small>${d ? (t ? '✨ ' + (b || 0) + ' / ' + t : LEVELS[i].bonus ? 'Terminé' : 'Terminé · lucioles à compter') : u ? 'À découvrir' : ''}</small><span class="nst">${defisFor(i).map(k => `<i class="${(prog.ch[l.name] | 0) & DEFI_BIT[k] ? 'g' : ''}">★</i>`).join('')}</span></button>`;
     }).join('') + '</div></div>';
   }).join('');
 }
@@ -10693,11 +10956,11 @@ $('map').addEventListener('click', (e) => {
   const b = e.target.closest('[data-lv]'); if (!b || b.disabled) return;
   opts.level = +b.dataset.lv; save(); loadLevel(opts.level); refreshMenu(); snd(700, 0.07, 'triangle', 0.05, 1.2); setTimeout(() => snd(1050, 0.09, 'triangle', 0.05, 1.1), 70); closeMap();
 });
-$('optAll').onchange = (e) => { prog.all = e.target.checked; saveProg(); };
+$('optAll').onchange = (e) => { prog.all = e.target.checked; saveProg(); if (!bnOpen(opts.level)) { opts.level = 0; save(); } refreshMenu(); };
 let wipeArm = 0;
 $('bWipe').onclick = () => {
   if (performance.now() - wipeArm > 4000) { wipeArm = performance.now(); $('bWipe').textContent = 'Sûr ? Clique encore'; setTimeout(() => { $('bWipe').textContent = 'Effacer la progression'; }, 4000); return; }
-  prog.done = {}; prog.best = {}; prog.tot = {}; prog.ch = {}; prog.bonus = 0; prog.spent = 0; prog.owned = []; prog.vegs = []; prog.weapons = []; prog.outfits = []; opts.chars.forEach((c, i) => { if (c.acc || c.veg > 1 || c.wpn || c.outfit) { c.acc = 0; c.wpn = 0; c.outfit = 0; if (c.veg > 1) c.veg = i ? 0 : 1; setChar(i); } }); save(); saveProg(); wipeArm = 0; $('bWipe').textContent = 'Progression effacée';
+  prog.done = {}; prog.best = {}; prog.tot = {}; prog.ch = {}; prog.bonus = 0; prog.spent = 0; prog.owned = []; prog.vegs = []; prog.weapons = []; prog.outfits = []; prog.album = []; prog.gold = {}; opts.chars.forEach((c, i) => { if (c.acc || c.veg > 1 || c.wpn || c.outfit) { c.acc = 0; c.wpn = 0; c.outfit = 0; if (c.veg > 1) c.veg = i ? 0 : 1; setChar(i); } }); save(); saveProg(); wipeArm = 0; $('bWipe').textContent = 'Progression effacée';
   if (state === 'menu') { opts.level = prog.all ? opts.level : 0; save(); loadLevel(opts.level); refreshMenu(); }
 };
 
@@ -10705,13 +10968,14 @@ function cycle(k, i, d) {
   if (k === 'veg') { let a = opts.chars[i].veg; do a = (a + d + VEGS.length) % VEGS.length; while (!vegOK(a)); opts.chars[i].veg = a; setChar(i); }
   if (k === 'acc') { let a = opts.chars[i].acc; do a = (a + d + ACCS.length) % ACCS.length; while (!accOK(a)); opts.chars[i].acc = a; setChar(i); }
   if (k === 'wpn') { let a = opts.chars[i].wpn | 0; do a = (a + d + WPNS.length) % WPNS.length; while (!wpnOK(a)); opts.chars[i].wpn = a; setChar(i); }
+  if (k === 'soft') { opts.chars[i].soft = !opts.chars[i].soft; if (players[i].hp > 0) players[i].hp = MH(players[i]); }
   if (k === 'out') { let a = opts.chars[i].outfit | 0; do a = (a + d + OUTFITS.length) % OUTFITS.length; while (!outfitOK(a)); opts.chars[i].outfit = a; setChar(i); }
   if (k === 'lvl') { let n = opts.level; for (let j = 0; j < LEVELS.length; j++) { n = (n + d + LEVELS.length) % LEVELS.length; if (unlocked(n)) break; } opts.level = n; loadLevel(opts.level); }
   snd(700, 0.07, 'triangle', 0.05, 1.2); save(); refreshMenu();
 }
 $('menu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { audioOn(); cycle(b.dataset.k, +b.dataset.i || 0, +b.dataset.d); } });
-function refreshMenu() {
-  for (const i of [0, 1]) { $('veg' + i).textContent = VEGS[opts.chars[i].veg].name; $('acc' + i).textContent = ACCS[opts.chars[i].acc % ACCS.length]; $('wpn' + i).textContent = WPNS[(opts.chars[i].wpn | 0) % WPNS.length].split(' ')[0]; }   // nom court : « Bâton », « Épée »…
+function refreshMenu() { refreshSeed();
+  for (const i of [0, 1]) { $('soft' + i).textContent = opts.chars[i].soft ? 'Tout doux' : 'Normal'; $('veg' + i).textContent = VEGS[opts.chars[i].veg].name; $('acc' + i).textContent = ACCS[opts.chars[i].acc % ACCS.length]; $('wpn' + i).textContent = WPNS[(opts.chars[i].wpn | 0) % WPNS.length].split(' ')[0]; }   // nom court : « Bâton », « Épée »…
   { const has = prog.outfits.length > 0; for (const i of [0, 1]) { $('olbl' + i).style.display = $('orow' + i).style.display = has ? '' : 'none'; $('out' + i).textContent = OUTFITS[(opts.chars[i].outfit | 0) % OUTFITS.length].short; } }
   if ($('flyTot')) $('flyTot').textContent = '✨ ' + wallet() + ' lucioles à dépenser · 🛍️ Boutique : ' + (prog.owned.length + prog.vegs.length + prog.weapons.length) + ' / ' + (ACCS.length - 1 + VEG_PRICE.filter(Boolean).length + WPNS.length - 1) + ' articles';
   const lv = LEVELS[opts.level];
@@ -10722,7 +10986,7 @@ function refreshTags() {
   for (const i of [0, 1]) { const pw = POWERS[L.powers[i]]; $('tag' + i).textContent = NAMES[i] + (pw ? ' · ' + pw.icon + ' ' + pw.name : ''); $('tag' + i).style.opacity = mode === 'duo' || active === i ? 1 : 0.4; }
 }
 function audioOn() { if (!ac) { try { ac = new AudioContext(); } catch (e) {} } }
-function play(m) {
+function play(m) { finOff();
   audioOn(); mode = m; active = 0; loadLevel(opts.level); state = 'play';
   $('menu').style.display = 'none'; $('hud').style.display = 'block'; $('win').style.display = 'none';
   $('divider').style.display = m === 'duo' ? 'block' : 'none';
@@ -10730,6 +10994,114 @@ function play(m) {
   showVeil(true); showStory(); lastHp = ['', '']; prevHpN = [null, null];
 }
 /** Fil rouge de l'aventure : une ligne au début (petite bulle en haut, quelques secondes) et une ligne à la fin (écran de victoire). */
+/* ═══ FIN DE L'AVENTURE + GRAINE D'ÉTOILE QUI POUSSE ═══
+   Graine : 6 stades (0 à 5 pétales gagnés en fin de 1-4, 2-4, 3-4, 4-4, 5-4), affichée dans le menu et sur la carte.
+   Fin : startFin() (état 'fin', ~50 s : scène 3D + générique). Lancée seule la 1re fois après la victoire du 5-4 (prog.fin), puis bouton « Revoir la fin ». */
+const PETC = ['#ff9fcf', '#4fd69c', '#ff9a45', '#a98bff', '#8fd8ff'], PETH = [0xff9fcf, 0x4fd69c, 0xff9a45, 0xa98bff, 0x8fd8ff], PET_IDX = [4, 8, 12, 16, 20];
+const petalsWon = () => PET_IDX.map(i => !!(LEVELS[i] && prog.done[LEVELS[i].name]));
+const finDone = () => !!(LEVELS[20] && prog.done[LEVELS[20].name]);
+function seedSVG(w) {
+  const n = w.filter(Boolean).length; let s = '<svg viewBox="0 0 64 64" width="54" height="54"><ellipse cx="32" cy="58" rx="21" ry="5" fill="#9a6a45"/>';
+  if (!n) s += '<ellipse cx="32" cy="49" rx="7" ry="9" fill="#ffd75a" stroke="#e0a020" stroke-width="2"/><path d="M32 42l1.6 3.4 3.6.4-2.7 2.4.8 3.6-3.3-1.9-3.3 1.9.8-3.6-2.7-2.4 3.6-.4z" fill="#fff6c0"/>';
+  else {
+    const top = 46 - n * 5; s += `<path d="M32 56V${top}" stroke="#4fae4a" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="25" cy="${top + 11}" rx="6" ry="3" fill="#6fcf5a" transform="rotate(-30 25 ${top + 11})"/><ellipse cx="39" cy="${top + 17}" rx="6" ry="3" fill="#6fcf5a" transform="rotate(30 39 ${top + 17})"/>`;
+    if (n === 5) s += `<circle cx="32" cy="${top}" r="19" fill="#fff3a0" opacity=".45"/>`;
+    w.forEach((on, k) => { if (!on) return; const a = -90 + k * 72, r = a * Math.PI / 180, cx = (32 + 7.5 * Math.cos(r)).toFixed(1), cy = (top + 7.5 * Math.sin(r)).toFixed(1); s += `<ellipse cx="${cx}" cy="${cy}" rx="4.6" ry="7.6" fill="${PETC[k]}" stroke="#fff" stroke-width=".8" transform="rotate(${a + 90} ${cx} ${cy})"/>`; });
+    s += `<circle cx="32" cy="${top}" r="4.6" fill="#ffd34a" stroke="#e0a020" stroke-width="1"/>`;
+  }
+  return s + '</svg>';
+}
+function refreshSeed() {
+  const w = petalsWon(), n = w.filter(Boolean).length, can = finDone();
+  document.querySelectorAll('.seedW').forEach(el => { el.title = 'La Graine d\'étoile'; el.innerHTML = seedSVG(w) + `<span><b>Pétales : ${n} / 5</b>${can ? '<br><button class="finBtn">Revoir la fin</button>' : ''}</span>`; });
+}
+document.addEventListener('click', (e) => { if (e.target.closest('.finBtn') && state !== 'fin') startFin(); });
+const FIN = { on: false, t: 0, T: 50, TC: 33 };
+const FIN_THEME = { ...THEMES[1], bpm: 116, root: 64 };
+function startFin() {
+  audioOn(); closeMap(); settingsOpen = false; $('settings').style.display = 'none'; $('shop').style.display = 'none';
+  for (const k of ['win', 'hud', 'menu', 'divider']) $(k).style.display = 'none'; $('story').className = '';
+  loadLevel(0); buildFin(); state = 'fin'; mode = 'solo'; FIN.on = true; FIN.t = 0; FIN.ev = {}; FIN.fog0 = [scene.fog.near, scene.fog.far];
+  mus.theme = FIN_THEME; mus.step = 0; mus.next = 0;
+  $('fin').style.display = 'block'; $('finCred').style.display = 'none'; $('finBlack').style.opacity = 1;
+}
+function finOff() { if (!FIN.on) return false; FIN.on = false; $('fin').style.display = 'none'; if (FIN.fog0) { scene.fog.near = FIN.fog0[0]; scene.fog.far = FIN.fog0[1]; } return true; }   // quitte la scène de fin, quel que soit le chemin
+function endFin() {
+  if (!finOff()) return;
+  if (!prog.fin) { prog.fin = true; saveProg(); } goMenu(); refreshSeed();
+}
+$('finSkip').onclick = () => endFin();
+function buildFin() {
+  for (const c of [...world.children]) { world.remove(c); c.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine) && o.geometry && !o.geometry.userData.lib) o.geometry.dispose(); }); }
+  Object.assign(L, { colliders: [], plates: [], fireflies: [], targets: [], tick: [], tufts: [], hints: [], enemies: [], statics: [], cull: [], sockets: [], arches: null, mirrors: [], emitters: [], receivers: [], seeds: [], shots: [], jets: [], update: null, goal: null, lava: false, volc: null, lavaM: null, solution: null, hintFn: null, waterY: null });
+  plain = false; const rr = prng(777);
+  setSky(0x6c6c7a, 0x8a8a98, 0xa4a4ae, 0x585864, 0xc8c8d0, 1.3, 0xd8d8e0);
+  // sol : sommet arrondi, collerette plus claire, collines au loin, fleurs
+  M(cyl(26, 29, 3, 56), 0x7fd36a, 0, -1.5, 0, world, 0, false); M(cyl(11, 12, 0.3, 44), 0xa4e485, 0, 0.0, 0, world, 0, false);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, h = M(sphere(1, 20, 12), i % 2 ? 0x6cc47e : 0x86d47a, Math.cos(a) * 42, 0, Math.sin(a) * 42, world, 0, false); h.scale.set(14 + rr() * 6, 5 + rr() * 5, 14 + rr() * 6); }
+  const fl = [0xffd3e8, 0xfff2a0, 0xffffff, 0xc7b3ff, 0xffb27a];
+  for (let i = 0; i < 70; i++) { const a = rr() * 6.283, r = 6 + rr() * 19; M(sphere(0.16 + rr() * 0.12, 8, 6), fl[i % 5], Math.cos(a) * r, 0.15, Math.sin(a) * r, world, 0, false); M(cyl(0.02, 0.02, 0.3, 4), 0x4fae4a, Math.cos(a) * r, 0.0, Math.sin(a) * r, world, 0, false); }
+  // graine
+  const seedG = FIN.seed = new THREE.Group(); world.add(seedG); const sm = M(sphere(0.5, 14, 10), basic(0xffd75a), 0, 0.55, 0, seedG, 0, false); sm.scale.set(0.8, 1.15, 0.8); const sg = glow(0xfff0a0, 5, 0.9); sg.position.y = 0.7; seedG.add(sg); FIN.seedGlow = sg;
+  // tronc, feuilles, branches
+  const tg = FIN.tree = new THREE.Group(); world.add(tg); FIN.trunk = M(cyl(0.2, 0.55, 1, 12).translate(0, 0.5, 0), 0x7fcf55, 0, 0, 0, tg, 0); FIN.trunk.scale.set(1, 0.001, 1);
+  FIN.leaves = []; for (let i = 0; i < 8; i++) { const a = i * 2.4, lf = M(sphere(0.7, 10, 6), i % 2 ? 0x5fc050 : 0x78d65c, Math.cos(a) * 0.9, 1.2 + i * 0.95, Math.sin(a) * 0.9, tg, 0, false); lf.scale.set(1.4, 0.2, 0.55); lf.rotation.y = -a; lf.rotation.z = 0.35; lf.userData.h = 1.2 + i * 0.95; lf.visible = false; FIN.leaves.push(lf); }
+  FIN.limbs = []; for (let k = 0; k < 5; k++) {
+    const a = k / 5 * 6.283 + 0.4, h0 = 3.2 + k * 0.7, p1 = new THREE.Vector3(Math.cos(a) * 3.4, h0 + 2.4, Math.sin(a) * 3.4), p0 = new THREE.Vector3(0, h0, 0), len = p0.distanceTo(p1);
+    const lg = new THREE.Group(); lg.position.copy(p0); lg.lookAt(p1); tg.add(lg); lg.visible = false; const lm = M(cyl(0.06, 0.16, len, 8).rotateX(Math.PI / 2).translate(0, 0, len / 2), 0x7fcf55, 0, 0, 0, lg, 0); const bl = new THREE.Group(); bl.position.copy(p1); tg.add(bl); bl.scale.setScalar(0.001);
+    for (let j = 0; j < 7; j++) { const b = j / 7 * 6.283, pt = M(sphere(0.55, 10, 7), basic(PETH[k]), Math.cos(b) * 0.55, 0, Math.sin(b) * 0.55, bl, 0, false); pt.scale.set(1, 0.35, 1.5); pt.rotation.y = -b; pt.rotation.z = 0.25; }
+    M(sphere(0.32, 10, 8), basic(0xffe27a), 0, 0.12, 0, bl, 0, false); const gl = glow(PETH[k], 4.2, 0.55); bl.add(gl); FIN.limbs.push({ lg, bl, t0: 13 + k * 1.6 });
+  }
+  const cr = FIN.crown = new THREE.Group(); cr.position.set(0, 9.2, 0); tg.add(cr); cr.scale.setScalar(0.001);
+  for (let j = 0; j < 12; j++) { const b = j / 12 * 6.283, pt = M(sphere(1, 12, 8), basic(j % 2 ? 0xfff0a8 : 0xffc2e0), Math.cos(b) * 1.5, 0, Math.sin(b) * 1.5, cr, 0, false); pt.scale.set(1.3, 0.22, 0.5); pt.rotation.y = -b; pt.rotation.z = 0.22; }
+  M(sphere(0.9, 14, 10), basic(0xffd34a), 0, 0.2, 0, cr, 0, false); const cg = glow(0xfff3b0, 18, 0.7); cr.add(cg); FIN.crownGlow = cg;
+  const rays = FIN.rays = new THREE.Group(); rays.position.y = 9.2; tg.add(rays); for (let j = 0; j < 8; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.9, 16, 10, 1, true).translate(0, -8, 0), addMat(0xfff0a0, 0.11)); c.rotation.z = 1.2 + (j % 2) * 0.3; c.rotation.y = j / 8 * 6.283; rays.add(c); } rays.visible = false;
+  // les grands Ronchons calmés, un par monde
+  const defs = [['roi', 0xdfeeff, 0.8], ['m', 0xb98055, 1.3], ['g', 0xe2593a, 1.1], ['g', 0x7a6ee0, 1.1], ['roi', 0xf4fbff, 1.0]];
+  FIN.ron = defs.map(([kind, col, sc], k) => {
+    const a = k / 5 * 6.283 + 0.35, x = Math.cos(a) * 10.5, z = Math.sin(a) * 10.5, e = ronchon(x, 0, z, kind, 0, 0); L.enemies.pop();
+    e.mat.color.setHex(col); e.calm = true; e.brows.visible = false; e.flower.visible = true; e.mouth.rotation.z = Math.PI; e.mouth.position.y = 0.6; e.pips.forEach(p => { p.visible = false; });
+    const base = e.g.scale.x * sc; e.g.userData = { base, a, k, x, z }; e.g.scale.setScalar(0.001); e.g.visible = false; plain = true;
+    if (k === 1) { for (const s of [-1, 1]) M(new THREE.BoxGeometry(0.1, 0.17, 0.05), 0xffffff, s * 0.05, 0.38, 0.62, e.rig, 0, false); const tl = M(sphere(0.3, 10, 6), 0x7a4a2c, 0, 0.2, -0.75, e.rig, 0, false); tl.scale.set(1.5, 0.25, 1); }
+    if (k === 2) for (let q = 0; q < 4; q++) M(sphere(0.07, 6, 4), basic(0xffc04a), Math.cos(q * 1.6) * 0.28, 1.16 + (q % 2) * 0.05, Math.sin(q * 1.6) * 0.28 - 0.05, e.rig, 0, false);
+    if (k === 3) { const tg2 = glow(0xcfc6ff, 2.6, 0.7); tg2.position.set(0, 0.8, -0.9); e.rig.add(tg2); }
+    if (k === 4) { const sc2 = M(new THREE.TorusGeometry(0.45, 0.1, 8, 20).rotateX(Math.PI / 2), 0xff7a8a, 0, 0.42, 0, e.rig, 0, false); sc2.scale.set(1.1, 1, 1.1); }
+    plain = false; return e;
+  });
+  FIN.pals = []; FIN.bits = 0;
+}
+function finTick(dt) {
+  const F = FIN, t = F.t += dt, ev = (k, c, fn) => { if (!F.ev[k] && c) { F.ev[k] = 1; fn(); } };
+  // brume grise qui se dissipe (14 → 28 s)
+  const dk = smooth(clamp((t - 13) / 15, 0, 1)), C = THREE.Color, mix = (a, b) => new C(a).lerp(new C(b), dk).getHex();
+  if (t < 29) { setSky(mix(0x6c6c7a, 0x5aa6ff), mix(0x8a8a98, 0xc9b4ff), mix(0xa4a4ae, 0xffd3e4), mix(0x585864, 0xc4a6ec), mix(0xc8c8d0, 0xffe0b8), lerp(1.3, 2.5, dk), mix(0xd8d8e0, 0xfff0f6)); scene.fog.near = lerp(10, 70, dk); scene.fog.far = lerp(48, 260, dk); }
+  // graine -> tige -> fleur
+  const sk = smooth(clamp((t - 6) / 3, 0, 1)); F.seed.visible = sk < 1; F.seed.scale.setScalar(1 + 0.12 * Math.sin(t * 5) + sk * 0.3); F.seedGlow.material.opacity = (0.55 + 0.35 * Math.sin(t * 4)) * (1 - sk);
+  ev('s1', t > 1, () => { snd(660, 0.4, 'sine', 0.07, 1.5); setTimeout(() => snd(990, 0.5, 'sine', 0.06, 1.3), 160); });
+  ev('s2', t > 6, () => { puff(0, 0.6, 0, [0xfff0a0, 0xffffff, 0x9be8a8], 22, 4, 4, 0.9, 1.3); ring(0, 0.1, 0, 0xfff0a0, 5, 0.8); [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 110)); });
+  const gk = smooth(clamp((t - 6.5) / 8, 0, 1)); F.trunk.scale.set(1, 9.3 * gk + 0.001, 1 + 0.0); F.trunk.scale.x = F.trunk.scale.z = lerp(0.35, 1, gk);
+  F.leaves.forEach(l => { const s = smooth(clamp((t - 7 - l.userData.h * 0.55) / 1.6, 0, 1)); l.visible = s > 0.01; l.scale.set(1.4 * s, 0.2 * s, 0.55 * s); });
+  F.limbs.forEach((b, k) => { const s = smooth(clamp((t - b.t0 + 2) / 2, 0, 1)), f = clamp((t - b.t0) / 2.2, 0, 1), o = f < 1 ? 1 + 0.3 * Math.sin(f * 3.1416) : 1; b.lg.visible = s > 0.01; b.lg.scale.setScalar(s); b.bl.scale.setScalar(smooth(f) * 1.0 * o + 0.001); b.bl.rotation.y = t * 0.4;
+    ev('b' + k, t > b.t0, () => { const q = b.bl.position; puff(q.x, q.y, q.z, [PETH[k], 0xffffff], 18, 4, 3, 0.9, 1.2); ring(q.x, q.y, q.z, PETH[k], 4, 0.7); [523, 659, 784, 1047, 1319].slice(0, 3).forEach((f, i) => setTimeout(() => snd(f * (1 + k * 0.06), 0.25, 'sine', 0.06), i * 90)); }); });
+  const ck = clamp((t - 21) / 3.2, 0, 1); F.crown.scale.setScalar(smooth(ck) * (1 + 0.25 * Math.sin(ck * 3.1416)) + 0.001); F.crown.rotation.y = t * 0.3; F.crownGlow.material.opacity = 0.7 * ck * (0.8 + 0.2 * Math.sin(t * 3)); F.rays.visible = ck > 0.3; F.rays.rotation.y = t * 0.15;
+  ev('c', t > 21, () => { fxConfetti(0, 9.5, 0, 60, 9); ring(0, 9.2, 0, 0xfff0a0, 12, 1.2); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => setTimeout(() => snd(f, 0.5, 'sine', 0.07), i * 130)); });
+  // les Ronchons arrivent et dansent
+  F.ron.forEach((e, i) => { const u = e.g.userData, t0 = 17.5 + i * 1.5, s = smooth(clamp((t - t0) / 1.2, 0, 1)); e.g.visible = s > 0.01; e.g.scale.setScalar(u.base * s + 0.001); const d = Math.max(0, t - t0);
+    e.g.position.y = Math.abs(Math.sin(d * 3.1 + i)) * 0.55 * u.base * 0.8 * s; e.g.rotation.y = Math.atan2(-u.x, -u.z) + Math.sin(d * 2.2 + i) * 0.5; e.rig.scale.y = 1 + 0.07 * Math.sin(d * 6.2 + i); e.t += dt; ronFace(e, null, dt, true);
+    ev('r' + i, t > t0, () => { puff(u.x, 1, u.z, [PETH[i], 0xffffff, 0xfff09a], 24, 5, 4, 0.9, 1.4); ring(u.x, 0.2, u.z, PETH[i], 6, 0.8); snd(392 * (1 + i * 0.12), 0.3, 'triangle', 0.07, 1.4); }); });
+  // Pim et Lou dansent devant l'arbre
+  players.forEach((p, i) => { const d = Math.max(0, t - 15), jump = Math.abs(Math.sin(d * 3.4 + i * 1.6)) * 0.55 * smooth(clamp(d / 2, 0, 1)); p.pos.set(i ? 3.1 : -3.1, jump, 4.6 + Math.sin(d * 0.8 + i) * 0.4); p.vel.set(0, 0, 0); p.grounded = true; p.gliding = p.casting = false; p.face = Math.atan2(-p.pos.x, -p.pos.z) + Math.sin(d * 2.4 + i) * 0.7; p.down = 0; p.inv = 0; });
+  // confettis et paillettes
+  F.bits += dt; if (t > 21.5 && F.bits > 0.9) { F.bits = 0; const a = Math.random() * 6.283, r = 3 + Math.random() * 8; fxConfetti(Math.cos(a) * r, 5 + Math.random() * 6, Math.sin(a) * r, 22, 6); }
+  if (t > 8 && Math.random() < dt * 14) fxSparkle((Math.random() - 0.5) * 5, 1 + Math.random() * 9 * gk, (Math.random() - 0.5) * 5, [0xfff0a0, 0xffffff, PETH[(Math.random() * 5) | 0]], 2, 1.5, 1, 0.8);
+  // caméra : tourne doucement, recule et monte (toujours à plus de 11 m de l axe, au-delà des Ronchons)
+  const ph = 0.4 + t * 0.15, R = lerp(12, 18, smooth(clamp((t - 4) / 18, 0, 1))), H = lerp(2.6, 7.5, smooth(clamp((t - 4) / 20, 0, 1))) + Math.sin(t * 0.3) * 0.4, ty = lerp(1.3, 6.6, smooth(clamp((t - 6) / 18, 0, 1)));
+  menuCam.position.set(Math.sin(ph) * R, H, Math.cos(ph) * R); menuCam.lookAt(0, ty, 0);
+  // générique
+  if (t > F.TC) { const c = $('finCred'); c.style.display = 'block'; const k = (t - F.TC) / (F.T - 2 - F.TC); c.style.transform = `translateY(${(lerp(105, -c.offsetHeight / innerHeight * 100 - 5, clamp(k, 0, 1))).toFixed(2)}vh)`; }
+  $('finBlack').style.opacity = t > F.T - 1.5 ? clamp((t - (F.T - 1.5)) / 1.5, 0, 1) : t < 0.5 ? 1 - t / 0.5 : 0;
+  if (t >= F.T) endFin();
+}
 const STORY = [
   ["Une étoile filante est tombée dans le potager ! Avant de la suivre, on s'entraîne.", "La lueur de l'étoile filante vous attend au bout des Îles Suspendues."],
   ["Une Graine d'étoile est coincée dans une grande fleur. Libérez-la !", "La graine murmure : plantez-moi au Sommet des Aurores, et la Grogne grise s'en ira."],
@@ -10753,6 +11125,13 @@ const STORY = [
   ["Grimpez la crête malgré les bourrasques et faites sonner la cloche.", "La cloche résonne. Tout en haut, la Grogne vous attend."],
   ["Le Grand Ronchon des Neiges souffle toute la Grogne du monde. Faites-le rire !", "Cinquième pétale : la Graine d'étoile fleurit au sommet, et le monde entier sourit. Merci, Pim et Lou !"],
 ];
+STORY.push(   // niveaux bonus (indices 21 à 25), ouverts par les lucioles dorées
+  ["Un chemin de nuages filants, juste pour les plus agiles !", "Bravo ! Les nuages ont adoré votre petite danse."],
+  ["Les radeaux dansent sur la rivière : montez au bon moment !", "Bravo ! La rivière chante de joie."],
+  ["Les piliers montent et descendent au rythme du volcan.", "Bravo ! Même le volcan applaudit."],
+  ["Les comètes tournent en rond : sautez de l'une à l'autre !", "Bravo ! Les comètes vous font un grand sourire."],
+  ["La glace file, la glace glisse : gardez l'équilibre !", "Bravo ! Les cimes brillent encore plus fort."],
+);
 let storyT = 0;
 function showStory() {
   const el = $('story'), st = STORY[opts.level]; clearTimeout(storyT); el.className = ''; el.textContent = st ? st[0] : '';
@@ -10767,7 +11146,7 @@ function showVeil(withText) {
   void v.offsetWidth; v.className = withText ? 'go' : 'quick';
   clearTimeout(veilT); veilT = setTimeout(() => { v.className = ''; v.innerHTML = ''; }, withText ? 2500 : 1200);   // garde-fou : un voile ne reste jamais affiché (onglet en arrière-plan)
 }
-function goMenu() {
+function goMenu() { finOff();
   if (!veilFirst) showVeil(false); veilFirst = false;
   state = 'menu'; $('menu').style.display = 'block'; $('hud').style.display = 'none'; $('win').style.display = 'none'; $('divider').style.display = 'none';
   opts.level = clamp(opts.level | 0, 0, LEVELS.length - 1); while (opts.level > 0 && !unlocked(opts.level)) opts.level--; $('map').style.display = 'none'; loadLevel(opts.level); refreshMenu();
@@ -10829,6 +11208,69 @@ function shopPreview(id) { if (id === shopPrev) return; shopPrev = id; const t =
 function openShop() { audioOn(); renderShop(); $('shop').style.display = 'flex'; uiFocus?.classList.remove('padfocus'); uiFocus = null; }
 function closeShop() { $('shop').style.display = 'none'; shopPreview(''); refreshMenu(); }
 $('bShop').onclick = openShop; $('bShopClose').onclick = closeShop;
+/* --- Album des Ronchons : une fiche par sorte, ajoutée au premier calme (ou à la victoire du boss) ; vignettes rendues une fois et mises en cache --- */
+const ALBUM = [
+  { id: 'p', name: 'Ronchonnet', w: 0, txt: 'Minuscule et déjà de mauvaise humeur : il boude même quand on lui dit bonjour.' },
+  { id: 'm', name: 'Ronchon Fonceur', w: 0, txt: 'Il charge tête baissée, puis s\'excuse en fleurs.' },
+  { id: 'c', name: 'Ronchon Tortue', w: 1, txt: 'Sa carapace est vexée : retourne-le avant de lui faire un câlin.' },
+  { id: 't', name: 'Ronchon Tireur', w: 1, txt: 'Il crache des bogues, mais adore qu\'on les lui renvoie.' },
+  { id: 'g', name: 'Gros Ronchon', w: 1, txt: 'Trop grand pour bouder seul : il lui faut une tape de chaque ami.' },
+  { id: 'roi', name: 'Roi des Ronchons', w: 1, txt: 'Sa couronne est de travers, sa grogne aussi.' },
+  { id: 'nuage', name: 'Roi Nuage Grognon', w: 0, txt: 'Il pleut de la mauvaise humeur, mais il suffit d\'un arc-en-ciel pour le dérider.' },
+  { id: 'castor', name: 'Castor Maître du Barrage', w: 1, txt: 'Il lance des rondins et rêve en secret d\'un barrage qui ne fuit pas.' },
+  { id: 'magma', name: 'Grand Ronchon de Magma', w: 2, txt: 'Il ronfle si fort que le volcan tremble, et rêve d\'une vraie sieste.' },
+  { id: 'comete', name: 'Comète Grognon', w: 3, txt: 'Elle file à toute vitesse en traînant sa mauvaise humeur étoilée.' },
+  { id: 'neige', name: 'Grand Ronchon des Neiges', w: 4, txt: 'Un gros bonhomme de grogne qui fond dès qu\'on rit avec lui.' },
+];
+const ALB_BOSS = { 4: 'nuage', 8: 'castor', 12: 'magma', 16: 'comete', 20: 'neige' };
+function albumAdd(id) {
+  const A = ALBUM.find(a => a.id === id); if (!A || prog.album.includes(id)) return;
+  prog.album.push(id); saveProg(); showFound('Nouveau dans l\'album : ' + A.name);
+}
+const albumCache = {};
+function albumThumb(id) {
+  if (albumCache[id]) return albumCache[id];
+  if (RKIND[id]) {
+    charThumb(0, 0);   // crée le rendu des vignettes s'il n'existe pas encore
+    const svW = world, svE = L.enemies; world = new THREE.Group(); L.enemies = []; let e;
+    try { e = ronchon(0, 0, 0, id, 0, 1); } finally { world = svW; L.enemies = svE; }
+    e.brows.visible = false; e.flower.visible = true; e.mouth.rotation.z = Math.PI; e.mouth.position.y = 0.6; e.lids.visible = false; e.pips.forEach(q => { q.visible = false; });
+    e.g.children.forEach(c => { if (c.geometry?.type === 'CircleGeometry') c.visible = false; }); e.g.rotation.y = 0.4; thumbS.add(e.g); e.g.updateMatrixWorld(true);
+    const box = new THREE.Box3(); e.g.traverse(m => { if (m.isMesh && m.visible && m.geometry) box.expandByObject(m); });
+    const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), h = Math.max(sz.y, sz.x);
+    thumbC.position.set(ctr.x, ctr.y + h * 0.15, ctr.z + h * 2.3); thumbC.lookAt(ctr); thumbR.render(thumbS, thumbC);
+    const url = thumbR.domElement.toDataURL('image/png'); thumbS.remove(e.g); return albumCache[id] = url;
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = 156; const x = cv.getContext('2d');
+  const C = { nuage: ['#f4f7ff', '#a9bdf0'], castor: ['#c98a50', '#7a4a22'], magma: ['#ff8a40', '#b8301a'], comete: ['#fff0a0', '#f2a93a'], neige: ['#f2fbff', '#92c8ee'] }[id];
+  const blob = (px, py, r) => { x.beginPath(); x.arc(px, py, r, 0, 6.283); x.fill(); }, tri = (a, b, c, d, e2, f) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.lineTo(e2, f); x.closePath(); x.fill(); };
+  const gr = x.createRadialGradient(68, 70, 6, 78, 86, 60); gr.addColorStop(0, C[0]); gr.addColorStop(1, C[1]); x.fillStyle = gr;
+  if (id === 'nuage') { blob(42, 70, 24); blob(114, 70, 24); blob(60, 46, 28); blob(98, 46, 28); }
+  if (id === 'castor') { blob(40, 40, 15); blob(116, 40, 15); x.fillStyle = '#5a3418'; blob(130, 104, 12); x.fillStyle = gr; }
+  if (id === 'comete') { x.fillStyle = '#ffd36a'; tri(100, 40, 150, 6, 128, 70); tri(116, 70, 154, 40, 130, 96); tri(78, 14, 70, 36, 90, 36); tri(8, 82, 30, 70, 30, 96); tri(126, 86, 150, 86, 126, 104); x.fillStyle = gr; }
+  if (id === 'magma') { x.fillStyle = '#4a2a2a'; tri(44, 50, 40, 12, 66, 42); tri(112, 50, 116, 12, 90, 42); x.fillStyle = gr; }
+  blob(78, 88, 52);
+  if (id === 'magma') { x.strokeStyle = '#ffe36a'; x.lineWidth = 4; x.beginPath(); x.moveTo(50, 118); x.lineTo(60, 108); x.lineTo(54, 98); x.moveTo(108, 116); x.lineTo(98, 106); x.lineTo(106, 96); x.stroke(); }
+  if (id === 'neige') { x.fillStyle = '#5aa6e6'; tri(50, 52, 78, 4, 106, 52); x.fillStyle = '#fff'; blob(78, 8, 8); blob(40, 110, 4); blob(116, 120, 4); }
+  if (id === 'castor') { x.fillStyle = '#fff'; x.fillRect(70, 106, 7, 13); x.fillRect(79, 106, 7, 13); x.strokeStyle = '#7a4a22'; x.lineWidth = 1.5; x.strokeRect(70, 106, 7, 13); x.strokeRect(79, 106, 7, 13); }
+  x.fillStyle = '#fff'; blob(62, 82, 11); blob(94, 82, 11); x.fillStyle = '#2b1b3d'; blob(64, 84, 5.5); blob(96, 84, 5.5); x.fillStyle = '#fff'; blob(66, 81, 2); blob(98, 81, 2);
+  x.fillStyle = 'rgba(255,130,160,.6)'; blob(48, 100, 7); blob(108, 100, 7);
+  x.strokeStyle = '#2b1b3d'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.arc(78, id === 'castor' ? 100 : 104, 12, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke();
+  x.fillStyle = '#ffc2e0'; for (let k = 0; k < 5; k++) blob(114 + Math.cos(k * 1.257) * 6, 30 + Math.sin(k * 1.257) * 6, 5); x.fillStyle = '#ffd84a'; blob(114, 30, 4);
+  return albumCache[id] = cv.toDataURL('image/png');
+}
+let albumQ = 0;
+function renderAlbum() {
+  const got = ALBUM.filter(a => prog.album.includes(a.id)).length; $('albumCount').textContent = 'Ronchons calmés : ' + got + ' / ' + ALBUM.length + ' — calme chaque sorte une fois pour la voir apparaître ici.';
+  $('albumGrid').innerHTML = ALBUM.map(a => { const ok = prog.album.includes(a.id);
+    return `<button class="sitem ${ok ? 'own' : 'silh'}" data-alb="${a.id}"><img class="sic" alt="" data-a="${a.id}"><b>${ok ? a.name : '?'}</b><small>${WORLDS[a.w]}</small><em>${ok ? a.txt : 'Pas encore rencontré. Il se cache quelque part...'}</em></button>`; }).join('');
+  const imgs = [...$('albumGrid').querySelectorAll('img[data-a]')], q = ++albumQ;
+  const step = () => { if (q !== albumQ) return; const im = imgs.shift(); if (!im) return; im.src = albumThumb(im.dataset.a); requestAnimationFrame(step); };
+  imgs.filter(im => albumCache[im.dataset.a]).forEach(im => { im.src = albumCache[im.dataset.a]; }); requestAnimationFrame(step);
+}
+function openAlbum() { audioOn(); renderAlbum(); $('album').style.display = 'flex'; uiFocus?.classList.remove('padfocus'); uiFocus = null; }
+function closeAlbum() { $('album').style.display = 'none'; uiFocus?.classList.remove('padfocus'); uiFocus = null; }
+$('bAlbum').onclick = openAlbum; $('bAlbumClose').onclick = closeAlbum;
 $('shopGrid').addEventListener('mouseover', e => { const b = e.target.closest('[data-buy]'); shopPreview(b ? b.dataset.buy : ''); });
 $('shopGrid').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const foc = b.dataset.buy ?? b.dataset.wear, t = foc[0], k = +foc.slice(1), S = SHOP[t];
@@ -10843,8 +11285,8 @@ $('bRestart').onclick = () => { closeSettings(); opts.level = curLevel; play(mod
 $('bPMap').onclick = () => { closeSettings(); goMenu(); openMap(); };
 $('bPHome').onclick = () => { closeSettings(); goMenu(); }; $('bWinMenu').onclick = () => { goMenu(); openMap(); };
 $('bCont').onclick = () => { $('win').style.display = 'none'; };
-$('bAgain').onclick = () => play(mode);
-$('bNext').onclick = () => { opts.level = (opts.level + 1) % LEVELS.length; save(); play(mode); };
+$('bAgain').onclick = () => play(mode); $('bFin').onclick = () => startFin();
+$('bNext').onclick = () => { opts.level = nextLv(opts.level) >= 0 ? nextLv(opts.level) : (opts.level + 1) % LEVELS.length; save(); play(mode); };
 for (const b of document.querySelectorAll('button')) b.addEventListener('pointerup', () => b.blur());
 /** Écran de victoire : étoiles qui s'allument, compteur de lucioles qui s'égrène, confettis. Déclenché quand #win devient visible. */
 let winTimers = [], winWas = false;
@@ -11164,7 +11606,7 @@ function updatePlayer(p, inp, dt) {
     p.vel.x = approach(p.vel.x, wx * sp, acc); p.vel.z = approach(p.vel.z, wz * sp, acc);
   }
   // saut / double saut
-  p.coyote = p.grounded ? 0.1 : p.coyote - dt; p.buffer = jumpP && !inBub ? 0.12 : p.buffer - dt;
+  p.coyote = p.grounded ? (SOFT(p) ? 0.22 : 0.1) : p.coyote - dt; p.buffer = jumpP && !inBub ? (SOFT(p) ? 0.25 : 0.12) : p.buffer - dt;
   if (p.buffer > 0 && p.bubble <= 0) {
     if (p.coyote > 0) { p.vel.y = TUNE.jump; p.coyote = 0; p.buffer = 0; p.grounded = false; p.ground = null; p.cutOK = true; p.sqV = 5; snd(420, 0.14, 'sine', 0.06, 1.7); puff(p.pos.x, p.pos.y + 0.1, p.pos.z, 0xffffff, 6, 2.5, 0.8, 0.35); }
     else if (p.airJumps > 0) { p.airJumps--; p.vel.y = TUNE.jump2; p.buffer = 0; p.cutOK = true; p.dashT = 0; p.sqV = 5; snd(560, 0.14, 'sine', 0.06, 1.7); puff(p.pos.x, p.pos.y, p.pos.z, [0xffffff, 0xfff6a0], 10, 3, 0.2, 0.45); }
@@ -11197,7 +11639,7 @@ function updatePlayer(p, inp, dt) {
     else {
       if (!was && p.vel.y < -6) { p.sqV = -4.5; puff(p.pos.x, p.pos.y + 0.1, p.pos.z, 0xffffff, 6, 2.5, 0.6, 0.35); snd(180, 0.08, 'sine', 0.05, 0.6); }
       p.grounded = true; p.ground = g; p.vel.y = 0;
-      if (g.cp) { p.spawn.set(g.x + (p.id ? 1.3 : -1.3), g.top, g.z + g.r * 0.45); if (p.cpRef !== g) { if (p.cpRef && p.hp < 3 && Math.hypot(g.x - p.cpRef.x, g.z - p.cpRef.z) > 10) { p.hp = 3; puff(p.pos.x, p.pos.y + 1.4, p.pos.z, [0xff5c7a, 0xffffff], 10, 2.5, 3, 0.7, 1.2); snd(660, 0.18, 'sine', 0.06, 1.4); } p.cpRef = g; } if (L.cpG !== g && !L.wipe) { L.cpG = g; L.cpS = cpSnap(g); } }
+      if (g.cp) { p.spawn.set(g.x + (p.id ? 1.3 : -1.3), g.top, g.z + g.r * 0.45); if (p.cpRef !== g) { if (p.cpRef && p.hp < MH(p) && Math.hypot(g.x - p.cpRef.x, g.z - p.cpRef.z) > 10) { p.hp = MH(p); puff(p.pos.x, p.pos.y + 1.4, p.pos.z, [0xff5c7a, 0xffffff], 10, 2.5, 3, 0.7, 1.2); snd(660, 0.18, 'sine', 0.06, 1.4); } p.cpRef = g; } if (L.cpG !== g && !L.wipe) { L.cpG = g; L.cpS = cpSnap(g); } }
     }
   }
   if (L.lava && p.pos.y < L.waterY - 0.25) { puff(p.pos.x, L.waterY + 0.3, p.pos.z, [0xffd24a, 0xff7a1c, 0xffffff], 24, 6, 8, 0.8, 1.4, 14); ring(p.pos.x, L.waterY + 0.08, p.pos.z, 0xffd24a, 4, 0.7); boom(0.14, 0.45, 800); snd(160, 0.3, 'sawtooth', 0.05, 0.4); shake(0.2); fallOut(p, true); }
@@ -11215,7 +11657,7 @@ function updateChar(p, dt) {
   c.root.position.copy(p.pos);
   const prevRot = p.rot; p.rot = lerpAngle(p.rot, p.face, ek(14)); c.root.rotation.y = p.rot;
   const turn = clamp((((p.rot - prevRot) % 6.2832 + 9.4248) % 6.2832 - 3.1416) / Math.max(dt, 1e-3), -14, 14);
-  c.root.visible = p.down !== 2 && !(p.inv > 0 && p.hp < 3 && an.hurtT <= 0 && Math.sin(time * 38) > 0.55);
+  c.root.visible = p.down !== 2 && !(p.inv > 0 && p.hp < MH(p) && an.hurtT <= 0 && Math.sin(time * 38) > 0.55);
   const playing = state === 'play', win = playing && L.done, air = !p.grounded && !p.down && p.bubble <= 0 && !p.pull;
   // ── événements (lus sur l'état du joueur) ──
   if (playing) {
@@ -11401,8 +11843,9 @@ function updateWorld(dt) {
   // fin de niveau
   goalFx(dt);
   if (L.done) {
+    if (!L.albB) { L.albB = 1; albumAdd(ALB_BOSS[curLevel]); }
     L.winT += dt; winShow(dt);
-    if (L.winT > 5.2 && !L.winShown) { L.winShown = true; $('winTxt').textContent = L.winText + ' Lucioles : ' + L.collected + ' / ' + L.fireflies.length + '.' + recordWin(); $('winStory').textContent = (STORY[curLevel] || ['', ''])[1]; $('bNext').style.display = curLevel < LEVELS.length - 1 ? '' : 'none'; $('win').style.display = 'flex'; }
+    if (L.winT > 5.2 && !L.winShown) { L.winShown = true; $('winTxt').textContent = L.winText + (L.fireflies.length ? ' Lucioles : ' + L.collected + ' / ' + L.fireflies.length + '.' : '') + recordWin(); $('bFin').style.display = curLevel === 20 ? '' : 'none'; if (curLevel === 20 && !prog.fin) { startFin(); return; } $('winStory').textContent = (STORY[curLevel] || ['', ''])[1]; $('bNext').style.display = nextLv(curLevel) >= 0 ? '' : 'none'; $('win').style.display = 'flex'; }
   }
 }
 
@@ -11467,10 +11910,10 @@ function updateHud() {
   { const tt = L.playT || 0, lv = LEVELS[curLevel], ch = lv && !lv.tuto ? fmtT(tt) + ' / ' + fmtT(parOf(curLevel)) : ''; if (ch !== lastChrono) { lastChrono = ch; const el = $('chrono'); el.textContent = ch; el.classList.toggle('over', tt > parOf(curLevel)); } }
   const c = '✨ ' + L.collected + ' / ' + L.fireflies.length; if (c !== lastCount) { const el = $('count'); el.textContent = c; if (lastCount) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } lastCount = c; }
   players.forEach((p, i) => {
-    const hp = Math.max(0, Math.min(3, p.hp)), prev = prevHpN[i], t = p.down === 1 ? 'À l\'aide ! ' + Math.max(1, Math.ceil(p.downT)) : p.down === 2 ? 'Retour dans ' + Math.max(1, Math.ceil(p.downT)) : 'h' + hp + (prev !== null && prev !== hp ? (hp < prev ? 'L' : 'G') + prev : '');
+    const hp = Math.max(0, Math.min(MH(p), p.hp)), prev = prevHpN[i], t = p.down === 1 ? 'À l\'aide ! ' + Math.max(1, Math.ceil(p.downT)) : p.down === 2 ? 'Retour dans ' + Math.max(1, Math.ceil(p.downT)) : 'h' + hp + (prev !== null && prev !== hp ? (hp < prev ? 'L' : 'G') + prev : '');
     if (t === lastHp[i]) return; lastHp[i] = t; const el = $('hp' + i);
     if (p.down) { el.innerHTML = '<span class="pill"></span>'; el.firstChild.textContent = t; return; }
-    let s = ''; for (let k = 0; k < 3; k++) s += `<span class="h${k < hp ? '' : ' off'}${prev !== null && hp < prev && k >= hp && k < prev ? ' lose' : ''}${prev !== null && hp > prev && k >= prev && k < hp ? ' gain' : ''}">♥</span>`;
+    let s = ''; if (SOFT(p)) s += '<span class="leaf"></span>'; for (let k = 0; k < MH(p); k++) s += `<span class="h${k < hp ? '' : ' off'}${prev !== null && hp < prev && k >= hp && k < prev ? ' lose' : ''}${prev !== null && hp > prev && k >= prev && k < hp ? ' gain' : ''}">♥</span>`;
     el.innerHTML = s; prevHpN[i] = hp; lastHp[i] = 'h' + hp;
   });
 }
@@ -11497,13 +11940,14 @@ function render() {
   const dbg = window.__rendu, shadowNow = dbg.frames++ % (dbg.shadowEvery || (shSkip ? 2 : 1)) === 0;
   if (shadowNow) { if (one) aimSun(f.x, f.y, f.z); else aimSun((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
   skyMat.uniforms.t.value = time;
-  cullFar(state === 'menu' ? [menuCam] : mode === 'solo' ? [players[active].camera] : [players[0].camera, players[1].camera]);
+  cullFar(state === 'menu' || state === 'fin' ? [menuCam] : mode === 'solo' ? [players[active].camera] : [players[0].camera, players[1].camera]);
   renderer.info.reset(); const gl = dbg.time ? renderer.getContext() : null; let t0 = 0;
   if (gl) { gl.finish(); t0 = performance.now(); }   // mesure (tests) : temps réel de dessin de l'image, processeur graphique compris
   POST.on = fxWant && fxAuto && !dbg.noPost && postReady();
   renderer.shadowMap.needsUpdate = shadowNow; renderer.setScissorTest(true);
-  const duo = state !== 'menu' && mode !== 'solo';
-  if (state === 'menu') { menuCam.position.set(0, 1.75, 9.6 + Math.max(0, 1.5 - w / h) * 5); menuCam.lookAt(0, 0.85, 3); view(menuCam, 0, w, h); }
+  const duo = state !== 'menu' && state !== 'fin' && mode !== 'solo';
+  if (state === 'fin') view(menuCam, 0, w, h);
+  else if (state === 'menu') { menuCam.position.set(0, 1.75, 9.6 + Math.max(0, 1.5 - w / h) * 5); menuCam.lookAt(0, 0.85, 3); view(menuCam, 0, w, h); }
   else if (!duo) view(players[active].camera, 0, w, h);
   else { view(players[0].camera, 0, w / 2, h); view(players[1].camera, w / 2, w / 2, h); }
   let t1 = 0; if (gl) { gl.finish(); t1 = performance.now(); }
@@ -11521,6 +11965,7 @@ function frame(now) {
   const raw = now - last, dt = Math.min(raw / 1000, 1 / 30), f0 = performance.now(); last = now; time += dt; adapt(raw);
   pollPads();
   if (state === 'play' && !settingsOpen) { if (!L.done) L.playT = (L.playT || 0) + Math.min(raw / 1000, 0.25); updatePlates(dt); updateTargets(dt); L.update?.(dt); players.forEach((p, i) => updatePlayer(p, inputFor(i), dt)); updateEnemies(dt); updateVolcano(dt); }
+  else if (state === 'fin') finTick(dt);
   else if (state === 'menu') players.forEach((p, i) => { p.pos.set(i ? 1.25 : -1.25, 0, 3); p.vel.set(0, 0, 0); p.grounded = true; p.gliding = p.casting = false; p.face = Math.sin(time * 0.7 + i * 2) * 0.55 + (i ? -0.25 : 0.25); });
   if (!settingsOpen || state === 'menu') { updateWorld(dt); players.forEach(p => updateChar(p, dt)); updateParts(dt); }
   if (state === 'play') updateHud();
