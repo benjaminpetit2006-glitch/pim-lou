@@ -97,13 +97,16 @@
   #pauseBox{display:none;flex-wrap:wrap;justify-content:center;gap:10px;margin:0 0 14px}
   #settings.inplay #pauseBox{display:flex}
   #pauseBox button{min-width:190px}
+  #wipe{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:4;pointer-events:none;backdrop-filter:grayscale(1) brightness(.72);-webkit-backdrop-filter:grayscale(1) brightness(.72);background:rgba(45,35,70,.22);color:#fff;opacity:0;transition:opacity .45s;text-shadow:0 3px 12px rgba(30,15,50,.75)}
+  #wipe.on{opacity:1} #wipe b{font-size:64px;letter-spacing:.04em} #wipe span{font-size:20px;font-weight:800}
   #shop{align-items:flex-end;background:linear-gradient(180deg,rgba(255,236,218,0) 30%,rgba(110,70,140,.55))}
   #shop .card{max-width:980px;width:96vw;max-height:48vh;overflow:auto;margin-bottom:1.5vh;padding:10px 16px}
   #shop h1{font-size:22px;margin:0 0 2px}
   #shopWallet{font-weight:900;font-size:15px;color:var(--ink);margin:0 0 8px}
   #shopGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:7px;margin-bottom:8px}
   .sitem{background:rgba(255,255,255,.7);border-radius:14px;padding:5px 5px 7px;text-align:center;box-shadow:0 4px 12px -8px rgba(61,43,94,.5)}
-  .sitem .sic{font-size:22px;line-height:1.15}
+  .sitem .sic{width:86px;height:86px;display:block;margin:0 auto -2px;border-radius:50%;background:radial-gradient(circle at 50% 45%,#fff 0,#ffeeda 55%,rgba(255,226,200,0) 72%)}
+  #shopGrid h2{grid-column:1/-1;margin:4px 0 0;font-size:16px;text-align:left;color:var(--ink)}
   .sitem b{display:block;font-size:14px}
   .sitem small{display:block;font-weight:800;color:var(--ink2);margin:1px 0 4px}
   .sitem.own{background:rgba(220,255,226,.8)}
@@ -266,6 +269,7 @@
   </div>
 </div>
 
+<div id="wipe"><b>Oups !</b><span>On remonte le temps jusqu'au dernier point de passage…</span></div>
 <div class="overlay" id="shop"><div class="card"><h1>🛍️ Boutique des lucioles</h1><div id="shopWallet"></div><div id="shopGrid"></div><button id="bShopClose" class="big">Fermer</button></div></div>
 <div class="overlay" id="settings"><div class="card">
   <h1 id="setTitle">Paramètres</h1>
@@ -354,7 +358,7 @@ const $ = (id) => document.getElementById(id);
 /* --- options sauvegardées (caméra, personnages, son) --- */
 const opts = {
   cam: [{ sens: 1, invX: false, invY: false }, { sens: 1, invX: false, invY: false }],
-  chars: [{ veg: 1, acc: 0 }, { veg: 0, acc: 0 }],
+  chars: [{ veg: 1, acc: 0, wpn: 0 }, { veg: 0, acc: 0, wpn: 0 }],
   sound: true, level: 0, music: 0.6, quality: 'auto',
 };
 try { const s = JSON.parse(localStorage.getItem('pimlou-v1') || '{}'); for (const k in s) if (k in opts) opts[k] = s[k]; } catch (e) {}
@@ -2692,6 +2696,33 @@ function slab(x, y, z, id, r = 1.6) {
   const h = glow(c, r * 3.4, 0.35); h.position.y = 0.2; g.add(h); const ph = rnd() * 6; L.tick.push((t) => { g.position.y = y - 0.03 + Math.sin(t * 1.6 + ph) * 0.05; h.material.opacity = 0.3 + Math.sin(t * 3 + ph) * 0.1; });
   return addCol(x, y, z, r, 0.5, { only: id });
 }
+/** Petite coulée de lave posée sur le sol (hauteur y), longue de `len`, large de `w`, orientée de `rot` (0 = le long de z).
+   La toucher coûte un cœur et fait rebondir le héros hors de la coulée (puis 1,5 s d'invulnérabilité). */
+function lavaFlow(x, y, z, len = 8, w = 1.4, rot = 0) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot; world.add(g);
+  const geo = new THREE.PlaneGeometry(w, len, 4, Math.max(4, Math.round(len * 1.5))).rotateX(-Math.PI / 2), pa = geo.attributes.position;
+  for (let i = 0; i < pa.count; i++) { const zz = pa.getZ(i), side = Math.sign(pa.getX(i)); if (side) pa.setX(i, pa.getX(i) + side * (Math.sin(zz * 1.7 + x) * 0.16 + Math.sin(zz * 3.1 + z) * 0.08)); }
+  geo.computeVertexNormals(); const tex = lavaTex.clone(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(w / 3, len / 3); tex.needsUpdate = true;
+  const flow = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: 0xffd9a0, polygonOffset: true, polygonOffsetFactor: -2 })); flow.position.y = 0.05; g.add(flow);
+  const bank = [], n = Math.max(4, Math.round(len / 0.7));   // berges de petits cailloux sombres qui cachent le bord
+  for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const zz = -len / 2 + (i + rnd()) * len / n, r = 0.14 + rnd() * 0.14, q = new THREE.DodecahedronGeometry(r, 0); q.scale(1.2, 0.75, 1.1); q.rotateY(rnd() * 6); q.translate(sd * (w / 2 + 0.06 + rnd() * 0.12) + Math.sin(zz * 1.7 + x) * 0.16 * sd, r * 0.35, zz); bank.push(q); }
+  M(mergeGeometries(bank.map(q => q.index ? q.toNonIndexed() : q)), toonOwn(0x3a2c34), 0, 0, 0, g, 0.04);
+  const halo = glow(0xff8a3c, Math.max(w, len) * 1.3, 0.22); halo.position.y = 0.3; halo.scale.set(1, 1, 1); g.add(halo);
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  L.tick.push((t, dt) => {
+    tex.offset.y = -t * 0.12; halo.material.opacity = 0.18 + Math.sin(t * 2.3 + x) * 0.05;
+    if (Math.random() < dt * len * 0.25) { const zz = (Math.random() - 0.5) * len; puff(x + sn * zz, y + 0.2, z + cs * zz, [0xffd24a, 0xff7a1c], 2, 1.2, 1.6, 0.5, 0.8); }
+    for (const p of players) {
+      if (p.down || p.inv > 0 || p.bubble > 0 || Math.abs(p.pos.y - y) > 0.7) continue;
+      const dx = p.pos.x - x, dz = p.pos.z - z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+      if (Math.abs(lx) > w / 2 + 0.15 || Math.abs(lz) > len / 2) continue;
+      const out = Math.sign(lx) || 1, ox = out * cs, oz = -out * sn;   // repoussé vers le bord le plus proche
+      p.vel.set(ox * 4.5, 6, oz * 4.5); p.grounded = false; p.ground = null; p.knock = 0.35; p.dashT = 0;
+      puff(p.pos.x, y + 0.4, p.pos.z, [0xffd24a, 0xff7a1c, 0xffffff], 16, 4, 4, 0.6, 1.2); snd(180, 0.25, 'sawtooth', 0.05, 0.5); shake(0.12); damage(p);
+    }
+  });
+  return g;
+}
 /** Jet de lave périodique : bouillonne 1 s, puis jaillit. Le toucher coûte un cœur. */
 function lavaJet(x, y, z, period = 4, phase = 0, h = 6, r = 0.8) {
   const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
@@ -2843,8 +2874,42 @@ function damage(p) {
   [392, 330, 262].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 130)); puff(p.pos.x, p.pos.y + 1, p.pos.z, [0xff5c7a, 0xffffff, 0xbfeaff], 20, 4, 3, 0.7, 1.3);
   if (mode === 'solo' && p.id === active && !players[1 - p.id].down) swap();
 }
+/* --- retour en arrière : les deux héros à terre → écran gris, puis tout revient comme au dernier point de passage
+   (Ronchons calmés depuis redevenus fâchés, lucioles ramassées depuis à reprendre, énigmes via L.snap / L.restore du niveau) */
+function cpSnap(g) {
+  const sp = players.map((p, i) => g ? new THREE.Vector3(g.x + (i ? 1.3 : -1.3), g.top, g.z + g.r * 0.45) : p.spawn.clone());
+  return { g, sp, n: L.collected, ff: L.fireflies.map(f => f.taken), lv: L.snap ? L.snap() : null,
+    en: (L.enemies || []).map(e => ({ e, calm: e.calm, hp: e.hp, x: e.x, y: e.y, z: e.z, vis: e.g.visible, gone: e.k34_gone })) };
+}
+function cpRestore(S) {
+  for (const s of S.en) { const e = s.e;
+    if (!s.calm && e.calm) { e.calm = false; e.calmT = 0; e.brows.visible = true; e.flower.visible = false; e.mouth.rotation.z = 0; e.mouth.position.y = 0.52; }
+    if (!s.calm) { e.hp = s.hp; e.x = s.x; e.y = s.y; e.z = s.z; e.g.visible = s.vis; e.k34_gone = s.gone; e.stun = 0; e.flash = 0; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false]; } }
+  L.fireflies.forEach((f, i) => { if (!S.ff[i] && f.taken) { f.taken = false; f.g.visible = true; } }); L.collected = S.n;
+  if (S.lv != null) L.restore?.(S.lv);
+  players.forEach((p, i) => { p.down = 0; p.hp = 3; p.inv = 2; p.casting = false; p.cpRef = S.g; p.spawn.copy(S.sp[i]); respawn(p, true); p.cam3.target.copy(p.pos); });
+}
+/** Les indices et consignes s'affichent sans emojis (texte de jeu, pas de pictogrammes). */
+const noEmoji = (t) => String(t).replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/ {2,}/g, ' ').replace(/ ([,.!?:;)])/g, (m, c) => c === ':' || c === ';' || c === '!' || c === '?' ? m : c).replace(/^\s+|\s+$/g, '');
+function startWipe() {
+  const w = L.wipe = { lv: curLevel }; $('wipe').style.display = 'flex'; requestAnimationFrame(() => $('wipe').classList.add('on'));
+  [660, 523, 440, 349, 262].forEach((f, i) => setTimeout(() => snd(f, 0.22, 'sine', 0.06, 0.8), i * 110));
+  setTimeout(() => { if (L.wipe !== w || curLevel !== w.lv) return; cpRestore(L.cpS); [392, 523, 659].forEach((f, i) => setTimeout(() => snd(f, 0.18, 'sine', 0.06), i * 90)); }, 1300);
+  setTimeout(() => { $('wipe').classList.remove('on'); setTimeout(() => { if (!$('wipe').classList.contains('on')) $('wipe').style.display = 'none'; }, 480); if (L.wipe === w) L.wipe = null; }, 2300);
+}
+/** Chute dans le vide : compte comme une mise à terre que l'ami ne peut pas secourir ; retour au dernier point de passage après 3,5 s, avec tous ses cœurs. */
+function fallOut(p, quiet) {
+  if (p.down) return;
+  p.down = 2; p.downT = 3.5; p.hp = 0; p.vel.set(0, 0, 0); p.dashT = 0; p.pull = null; p.bubble = 0; p.atkT = 0; p.knock = 0; p.latch = false; p.inv = 0; p.gliding = p.casting = false;
+  p.pos.copy(p.spawn).y += 0.5; p.downY = p.pos.y;
+  if (!quiet) [440, 349, 262].forEach((f, i) => setTimeout(() => snd(f, 0.25, 'sine', 0.06), i * 120));
+  if (mode === 'solo' && p.id === active && !players[1 - p.id].down) swap();
+}
 function downTick(p, dt) {
-  const o = players[1 - p.id], was = p.downT; p.downT -= dt; if (o.down) p.downT = Math.min(p.downT, 1.5);
+  const o = players[1 - p.id], was = p.downT;
+  if (o.down && !L.wipe && !L.done && L.cpS) startWipe();
+  if (L.wipe) { p.vel.set(0, 0, 0); p.pos.y += (p.downY + Math.sin(time * 3) * 0.15 - p.pos.y) * Math.min(1, dt * 4); return; }
+  p.downT -= dt; if (o.down) p.downT = Math.min(p.downT, 1.5);
   p.vel.set(0, 0, 0); p.grounded = false; p.ground = null; p.gliding = p.casting = false;
   if (p.down === 1) {
     p.pos.y += (p.downY + Math.sin(time * 3) * 0.15 - p.pos.y) * Math.min(1, dt * 4);
@@ -3191,9 +3256,13 @@ function g00_gate(x, y, z, hex) {
   const cur = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 3.6), addMat(hex, 0.4)); cur.position.set(0, 1.8, 0); g.add(cur);
   const cols = [-2.4, -1.2, 0, 1.2, 2.4].map(dx => addCol(x + dx, y + 5, z, 1.1, 5));
   const o = { open: false, k: 1 };
+  const base = cols.map(c => [c.x, c.top, c.z]);
   L.tick.push((t, dt) => { o.k = approach(o.k, o.open ? 0 : 1, dt * 1.2); cur.visible = o.k > 0.01; cur.material.opacity = o.k * (0.34 + Math.sin(t * 3 + z) * 0.08); if (!o.open && Math.random() < dt * 4) fxSparkle(x + (Math.random() - 0.5) * 5, y + Math.random() * 3.4, z, [hex, 0xffffff], 1, 0.5, 0.8, 0.5); });
   o.doOpen = () => { o.open = true; cols.forEach(c => moveCol(c, c.x, -999, c.z)); [392, 494, 587, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 110));
     puff(x, y + 1.8, z, [0xff9fcf, 0xffe97a, 0x9be8a8, 0x8fcfff], 30, 5, 4, 1, 1.5); fxConfetti(x, y + 3, z, 30, 5); ring(x, y + 0.2, z, hex, 5, 0.7); };
+  /** Retour en arrière : remet le portail ouvert ou fermé, sans fanfare. */
+  o.setOpen = (open) => { o.open = open; o.k = open ? 0 : 1;
+    cols.forEach((c, i) => { const [bx, bt, bz] = open ? [base[i][0], -999, base[i][2]] : base[i]; c.x = bx; c.top = bt; c.z = bz; c.dx = c.dy = c.dz = 0; }); };
   return o;
 }
 
@@ -3365,6 +3434,16 @@ function buildLevel0() {
     for (const [s, g] of gates) if (S.k > s && !g.open) g.doOpen();
     g00_bannerSet(S.k);
     if (S.k >= 8 && !L.done && atGoal(0, H, -214, 3)) { L.done = true; L.winText = 'Vous voilà prêts ! L\'aventure vous attend : direction le niveau 1-1 !'; }
+  };
+
+  // ───────── retour en arrière : état de la leçon en cours, portails (ouverts / fermés)
+  L.snap = () => ({ k: S.k, done: S.done.map(a => a.slice()), trav: S.trav.slice(), cam: S.cam.slice(), struck: S.struck.slice(), dashed: S.dashed.slice(), emoed: S.emoed.slice(),
+    pimOk: S.pimOk, lampOk: S.lampOk, platesOk: S.platesOk, gates: gates.map(([, g]) => g.open) });
+  L.restore = (v) => {
+    S.k = v.k; S.done = v.done.map(a => a.slice()); S.trav = v.trav.slice(); S.cam = v.cam.slice(); S.struck = v.struck.slice(); S.dashed = v.dashed.slice(); S.emoed = v.emoed.slice();
+    S.pimOk = v.pimOk; S.lampOk = v.lampOk; S.platesOk = v.platesOk; S.last = [null, null];
+    gates.forEach(([, g], i) => g.setOpen(v.gates[i]));
+    pad.charge = pad.hold = 0; lamp.charge = lamp.hold = 0;
   };
 
   // ───────── solution automatique (clavier)
@@ -3549,6 +3628,10 @@ function buildLevel1() {
       prop(['tree_round', 'crystal_cluster', 'tree_tall'][i % 3], x + r * 0.5, y, z + r * 0.2, { s: [1.1, 1.6, 1.0][i % 3], rot: i * 2, far: true }); prop('bush_berry', x - r * 0.1, y, z + r * 0.6, { s: 1.4, far: true }); return true; } });
 
   L.m1 = { bells, whale, petals, lift, sleepy, bloom, star, plates: [plateA, plateC, plateD, plateE, plateF], get whaleHi() { return whaleHi; }, tune };   // pour les tests (console)
+  // retour en arrière : progression du pont, de l'ascenseur et du champignon (suivent les dalles), carillon
+  L.snap = () => ({ bridgeT, lift: lift.t, sleepyT, whaleHi, tune: tune.slice() });
+  L.restore = (v) => { bridgeT = v.bridgeT; lift.t = v.lift; sleepyT = v.sleepyT; whaleHi = v.whaleHi; tune.length = 0; tune.push(...v.tune); bells.forEach(b => { b.was = false; });
+    petals.forEach((p, i) => { p.on = smooth(clamp(bridgeT * 1.8 - i * 0.2, 0, 1)) > 0.9; }); };
   L.update = (dt) => {
     const bOn = plateA.pressed;
     bridgeT = approach(bridgeT, bOn ? 1 : 0, dt * (bOn ? 1.1 : 0.4));
@@ -3775,6 +3858,9 @@ function buildLevel2() {
       prop('tree_fruit', x + r * 0.55, y, z + r * 0.3, { s: 1.1, rot: i * 2, far: true }); prop('scarecrow', x - r * 0.55, y, z + r * 0.45, { s: 1.3, rot: 0.6, far: true }); prop('corn_stalk', x - r * 0.3, y, z - r * 0.6, { s: 1.5, far: true }); return true; } });
 
   L.m1 = { carrot, tW, tS, bands, rcols, star, get rainbowT() { return rainbowT; } };   // pour les tests (console)
+  // retour en arrière : le pont arc-en-ciel (une fois éveillé il reste) ; les pousses / feuilles à maintenir retombent
+  L.snap = () => ({ rainbowOn, rainbowT });
+  L.restore = (v) => { rainbowOn = v.rainbowOn; rainbowT = v.rainbowT; L.targets.forEach(t => { t.charge = t.hold = 0; t.fed = false; t.full = false; }); carrot.held = 0; };
   L.update = (dt) => {
     // bourgeon : il faut les deux pouvoirs en même temps
     ringW.emissiveIntensity = tW.charge; ringS.emissiveIntensity = tS.charge;
@@ -4149,6 +4235,16 @@ function buildLevel3() {
     if (!choirDone && choir.every(f => f.sung)) { choirT += dt; if (choirT > 0.5) { choirDone = true; bow.show(); [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.06), i * 110)); const P = m2_P(); fxConfetti(P.x, P.y + 2, P.z, 30); choir.forEach(f => fxSparkle(f.x, 1, f.z, RAINBOW, 12, 3)); } }
   });
 
+  // retour en arrière : tronc posé, vannes de glace ouvertes, position du radeau, pont de nénuphars (les pompes, cristaux et voile retombent)
+  L.snap = () => ({ logOn, logT, logV, gates: gates.map(g => g.open), rs, lilyOn, lilyT });
+  L.restore = (v) => {
+    L.targets.forEach(t => { t.charge = t.hold = 0; t.fed = false; t.full = false; });
+    logOn = v.logOn; logT = v.logT; logV = v.logV;
+    logCols.forEach(l => { if (logT >= 1) { moveCol(l.c, 0, l.y, l.c.z); l.c.r = 2.2; } else { moveCol(l.c, 0, -999, l.c.z); l.c.r = 0.01; } l.c.dy = 0; });
+    gates.forEach((g, i) => { g.open = v.gates[i]; g.k = g.open ? 1 : 0; if (g.open) { g.mat.map = null; g.mat.color.set(0xcfefff); } else { g.mat.map = waterTex; g.mat.color.set(0xffffff); } g.mat.needsUpdate = true; });
+    rs = v.rs; emptyT = 0; lilyOn = v.lilyOn; lilyT = v.lilyT; ph3 = 0;
+  };
+
   m2_clearTufts();
   L.update = (dt) => {
     // 1 · radeau treuillé + pont de glace
@@ -4421,6 +4517,14 @@ function buildLevel4() {
   // l'herbe ne traverse ni les socles du lampion / de la clochette posés sur l'herbe, ni la piste de danse
   { const spots = [[3.4, 2, -106.2, 1.1], [-5, 0, -269.4, 1.1], [-2, 0, 7.2, 1.7]]; L.tufts = L.tufts.filter(([x, y, z]) => !spots.some(([sx, sy, sz, r]) => Math.abs(y - sy) < 0.6 && (x - sx) ** 2 + (z - sz) ** 2 < r * r)); }
 
+  // retour en arrière : ponts de rondins déroulés, ronces levées, grande roue, pont de fête (sans fanfare) ; clochettes / lampions retombent
+  L.snap = () => ({ g1, g1T, g2, g2T, lockWOn, lockFOn, fin, finT, th, goalK });
+  L.restore = (v) => {
+    L.targets.forEach(t => { t.charge = t.hold = 0; t.fed = false; t.full = false; });
+    g1 = v.g1; g1T = v.g1T; g2 = v.g2; g2T = v.g2T; lockWOn = v.lockWOn; lockW.visible = lockWOn; lockFOn = v.lockFOn; lockF.forEach(b => { b.visible = lockFOn; });
+    fin = v.fin; finT = v.finT; th = v.th; goalK = v.goalK;
+  };
+
   L.update = (dt) => {
     // ponts de rondins : déroulés dès que les Ronchons de la zone ont retrouvé le sourire
     if (!g1 && zoneCalm(1)) { g1 = true; fanfare(0, 0, -35); } g1T = approach(g1T, g1 ? 1 : 0, dt * 0.45); showSteps(br1, g1T);
@@ -4604,6 +4708,20 @@ function buildLevel5() {
 
   m2_clearTufts();
   let b0 = 0, b2 = 0, b3 = 0, b4 = 0, st = 0;
+  // retour en arrière : miroirs (orientation), arches posées, graines, fleurs-récepteurs, piliers, ponts de dalles, ronces, fleurs de lune
+  L.snap = () => ({ mir: L.mirrors.map(m => m.k), arch: (L.arches || []).map(A => A.s ? L.sockets.indexOf(A.s) : -1), seeds: L.seeds.map(sd => ({ x: sd.x, y: sd.y, z: sd.z, locked: sd.locked })),
+    rec: L.receivers.map(r => ({ done: r.done, k: r.k })), walls: [w2, w4a, w4b, w5].map(w => w.k), b: [b0, b2, b3, b4, st], lock4, moon: moon.map(f => f.open), moonDone });
+  L.restore = (v) => {
+    L.mirrors.forEach((m, i) => { m.k = v.mir[i]; m.a = m.ta = m.k * Math.PI / 4; m.bump = 0; m.sw.rotation.y = m.a; });
+    players.forEach(p => { p.carry = null; });
+    L.seeds.forEach((sd, i) => { const o = v.seeds[i]; sd.by = null; sd.x = o.x; sd.y = o.y; sd.z = o.z; sd.vy = 0; sd.locked = o.locked; });
+    (L.arches || []).forEach((A, i) => { const k = v.arch[i], sk = k >= 0 ? L.sockets[k] : null; A.s = sk; A.g.visible = !!sk;
+      if (sk) { A.k = 1; A.g.scale.setScalar(1); A.g.position.set(sk.x, sk.y + 0.1, sk.z); A.g.rotation.y = sk.d * Math.PI / 4; } else { A.k = 0; A.g.scale.setScalar(0.001); } });
+    L.receivers.forEach((r, i) => { r.done = v.rec[i].done; r.k = v.rec[i].k; r.on = r.done; r.hit = false; });
+    [w2, w4a, w4b, w5].forEach((w, i) => { w.k = v.walls[i]; });
+    [b0, b2, b3, b4, st] = v.b; lock4 = v.lock4; bram.visible = lock4;
+    moon.forEach((f, i) => { f.open = v.moon[i]; f.k = f.open ? 1 : 0; }); moonDone = v.moonDone; shootT = -1;
+  };
   L.update = (dt) => {
     b0 = approach(b0, r0.on ? 1 : 0, dt * 0.5); showSteps(br0, b0);
     setWall(w2, p2.pressed, dt); b2 = approach(b2, r2.on ? 1 : 0, dt * 0.45); showSteps(br2, b2);
@@ -4889,6 +5007,20 @@ function m3_dress9(AY, CZ, tiers) {
     H.scale.setScalar(s); H.rotation.y = t * 0.12; H.position.y = hy + Math.sin(t * 0.6) * 0.8; hl.material.opacity = 0.32 + b * 0.16 + k * 0.4 + L.m3.heat * 0.2; hl.scale.setScalar(60 + b * 8 + k * 40); hl2.material.opacity = 0.35 + b * 0.3 + k * 0.3; });
 }
 
+/* ── Retour en arrière (monde 3) : état générique des objets d'énigme du moteur (graines, cibles, miroirs, fleurs-phares) ── */
+function rw_snap() {
+  return { sd: L.seeds.map(s => ({ x: s.x, y: s.by ? s.y - 1.75 : s.y, z: s.z, locked: s.locked })),
+    tg: L.targets.map(t => ({ c: t.charge, h: t.hold, f: !!t.full })),
+    mr: L.mirrors.map(m => ({ k: m.k, ta: m.ta })),
+    rc: L.receivers.map(r => ({ d: r.done, k: r.k })) };
+}
+function rw_restore(S) {
+  players.forEach(p => { p.carry = null; });
+  L.seeds.forEach((s, i) => { const o = S.sd[i]; s.by = null; s.x = o.x; s.y = o.y; s.z = o.z; s.vy = 0; s.locked = o.locked; moveCol(s.col, s.x, s.y + 1.15, s.z); s.col.dx = s.col.dy = s.col.dz = 0; s.g.position.set(s.x, s.y, s.z); });
+  L.targets.forEach((t, i) => { const o = S.tg[i]; t.charge = o.c; t.hold = o.h; t.full = o.f; t.fed = false; });
+  L.mirrors.forEach((m, i) => { const o = S.mr[i]; m.k = o.k; m.ta = m.a = o.ta; m.bump = 0; m.sw.rotation.y = m.a; });
+  L.receivers.forEach((r, i) => { const o = S.rc[i]; r.done = r.on = o.d; r.k = o.k; r.hit = false; });
+}
 /* ============================================================
    MONDE 3 · NIVEAU 3-1 — Le Cratère qui Ronfle  (pouvoirs : Arrosoir / Givre)
    Un vieux volcan endormi qui ronfle : lave, pierres volcaniques, un grand carrefour, deux chemins séparés, puis l'ascension de la cheminée.
@@ -4964,6 +5096,10 @@ function buildLevel6() {
   M(new THREE.RingGeometry(2.3, 2.75, 32), goalMat, 0.6, 10.04, -118.6, world, 0, false).rotation.x = -Math.PI / 2; M(new THREE.CircleGeometry(2.3, 32), goalIn, 0.6, 10.035, -118.6, world, 0, false).rotation.x = -Math.PI / 2;
   const star = makeStar(world, 0.6, 11, -118.6); let winE = 0;
 
+  // petites coulées : à enjamber d'un saut
+  lavaFlow(-5, -10, -26.5, 5, 1.3, Math.PI / 2); basalt(-8, -10, -26.5, 0.9, 0.55);   // devant l'entrée du carrefour
+  lavaFlow(-3.5, -10, -40, 5, 1.3, 0); basalt(-3.5, -10, -43, 0.9, 0.55);                // au sud du carrefour
+  lavaFlow(2, -8, -100.5, 4, 1.2, Math.PI / 2); basalt(-0.4, -8, -100.5, 0.9, 0.55);     // au pied de la cheminée, sur la route des pierres tournantes
   [[2, 1.5, 0], [0, -2, -11.5], [0, -5.5, -18.5], [-6, -8.5, -30], [6, -8.5, -42], [-25, -8.4, -39.5], [25, -8.4, -39.5], [-44, -8.5, -47], [44, -8.5, -47], [44, -6.5, -58], [-44, -6.5, -58], [-47, -4.5, -74], [47, -4.5, -74], [-22, -5.4, -84], [22, -5.4, -84], [3, -6.5, -93], [-11, -0.5, -108], [L2c[0], 5.9, L2c[1]], [3, 11.5, -115]].forEach(p => firefly(...p));
 
   // ───────── parois du cratère, cascades de lave, braises
@@ -5003,6 +5139,10 @@ function buildLevel6() {
     winE = approach(winE, L.done ? 1 : 0, dt * 0.6); const e = smooth(winE);
     star.scale.setScalar(0.01 + e * 0.99); star.position.y = 11 + e * 3 + Math.sin(time * 2) * 0.15 * e; star.rotation.y = time * 1.5;
   };
+  // ── retour en arrière : tout l'état des énigmes (voir cpSnap / cpRestore)
+  const rwSets = [stE, stW, brW, brE, st1];
+  L.snap = () => ({ g: rw_snap(), cStE, cBr, brDone, cLift, w: [wE.k, wW.k], on: rwSets.map(a => a.map(q => q.on)) });
+  L.restore = (S) => { rw_restore(S.g); cStE = S.cStE; cBr = S.cBr; brDone = S.brDone; cLift = S.cLift; wE.k = S.w[0]; wW.k = S.w[1]; rwSets.forEach((a, i) => a.forEach((q, j) => { q.on = S.on[i][j]; })); };
 }
 
 /* ============================================================
@@ -5078,6 +5218,10 @@ function buildLevel7() {
   const pN1 = plate(-2.6, 0, -108.6, SLOT[0]), pN2 = plate(1.2, 0, -110.6, SLOT[1]);
   const back = stepSet([[0, 0, -97], [0, 0, -91.8], [0, 0, -86.6], [0, 0, -81.6], [0, 0, -70.4], [0, 0, -65.2], [0, 0, -59.4]], 2, mkBasalt(2), 420, [0xffd24a, 0xff7a1c]); let cBack = 0;
 
+  // petites coulées : à enjamber d'un saut
+  lavaFlow(-4.5, 0, -23.5, 4, 1.3, Math.PI / 2); basalt(-7.2, 0, -23.5, 0.9, 0.55);
+  lavaFlow(6, 0, -25.5, 5, 1.3, 0); basalt(6, 0, -22.4, 0.9, 0.55);
+  lavaFlow(4, 0, -37, 4, 1.2, 0); basalt(4, 0, -39.3, 0.9, 0.55);
   [[2, 1.5, 1], [0, -1.3, -6.5], [0, -1.3, -12.6], [-5, 1.5, -25], [6, 1.5, -35], [-23.6, -1.3, -31.2], [-37, 1.5, -29], [-45.5, 3, -36.5], [-57, 6, -41], [-61, 6, -48], [20.8, 3.6, -30.5], [31, 1.5, -30], [43, 6, -32], [52, 10.5, -42], [51.5, 10.5, -28.4], [0, 1.5, -53], [-29.5, 1.5, -74], [29.5, 1.5, -74], [0, 1.5, -105], [-7, 7, -39], [-18, 14.5, -48]].forEach(p => firefly(...p));
 
   // ───────── parois de la grotte à ciel ouvert, coulées de lave, braises
@@ -5135,6 +5279,10 @@ function buildLevel7() {
     winE = approach(winE, L.done ? 1 : 0, dt * 0.6); const e = smooth(winE);
     star.scale.setScalar(0.01 + e * 0.99); star.position.y = 14 + e * 3 + Math.sin(time * 2) * 0.15 * e; star.rotation.y = time * 1.5;
   };
+  // ── retour en arrière : tout l'état des énigmes (voir cpSnap / cpRestore)
+  L.snap = () => ({ g: rw_snap(), sealW, sealE, sealN, all, liftK, lwK, armA, armT, cBack, wT: wT.k, gg: gongs.map(q => q.on), on: back.map(q => q.on) });
+  L.restore = (S) => { rw_restore(S.g); sealW = S.sealW; sealE = S.sealE; sealN = S.sealN; all = S.all; liftK = S.liftK; liftGo = false; lwK = S.lwK; armA = S.armA; armT = S.armT; cBack = S.cBack; wT.k = S.wT;
+    gongs.forEach((q, i) => { q.on = S.gg[i]; q.sw = 0; }); back.forEach((q, i) => { q.on = S.on[i]; }); };
 }
 
 // >>>l33-LEVEL
@@ -5247,6 +5395,10 @@ function buildLevel8() {
 
   // ───────── lucioles
   const onTrack = (sg, s, dy = 1.1) => { f33_at(sg.path, s, V); firefly(V.x, V.y + dy, V.z); };
+  // petites coulées : à enjamber d'un saut
+  lavaFlow(-1, 0, -1.5, 4, 1.3, Math.PI / 2); basalt(-3.4, 0, -1.5, 0.9, 0.55);
+  lavaFlow(0, 0, -27.5, 5, 1.3, Math.PI / 2); basalt(3, 0, -27.5, 0.9, 0.55);
+  lavaFlow(8.5, 0, -32.2, 4, 1.2, Math.PI / 2); basalt(10.9, 0, -32.2, 0.9, 0.55);
   [[2, 1.5, 1], [0, 1.5, -7.5], [-5, 1.5, -30], [6, 1.5, -40], [11.2, 2.7, -47.2], [23, 5, -54], [27, 7.5, -64.9], [33, 10, -75], [12, 5.5, -209], [16, 5.5, -213]].forEach(p => firefly(...p));
   onTrack(A0, 8); onTrack(A2, 22, 2.7); onTrack(A1, 14); onTrack(A3, 22, 2.7); onTrack(B4, 20); onTrack(B3, 14); onTrack(B5, 34, 2.7); onTrack(C0, 20); onTrack(C2, 12, 2.7); onTrack(Ro, 14, 2.7); onTrack(Ri, 9); onTrack(CX, 18);
 
@@ -5306,6 +5458,15 @@ function buildLevel8() {
     winE = approach(winE, L.done ? 1 : 0, dt * 0.6); const e = smooth(winE);
     star.scale.setScalar(0.01 + e * 0.99); star.position.y = 5 + e * 3 + Math.sin(time * 2) * 0.15 * e; star.rotation.y = time * 1.5;
   };
+  // ── retour en arrière : tout l'état des énigmes (voir cpSnap / cpRestore)
+  L.snap = () => ({ g: rw_snap(), sealA, sealB, both, goalK, on: stB.map(q => q.on),
+    carts: F.carts.map(c => c.run ? { seg: c.home, s: 0 } : { seg: c.seg, s: c.s }),   // un wagonnet en route repart de sa gare
+    lv: F.levers.map(q => q.state), ch: F.chords.map(q => ({ k: q.k, d: q.done })), cr: F.crys.map(q => q.lit) });
+  L.restore = (S) => { rw_restore(S.g); sealA = S.sealA; sealB = S.sealB; both = S.both; goalK = S.goalK; stB.forEach((q, i) => { q.on = S.on[i]; });
+    F.carts.forEach((c, i) => { const o = S.carts[i]; c.seg = o.seg; c.s = o.s; c.v = 0; c.run = c.depart = c.blocked = false; c.lone = 0; });
+    players.forEach(p => { p.f33c = p.f33sp = null; p.f33t = 0; });
+    F.levers.forEach((q, i) => { q.state = q.k = S.lv[i]; const c = q.cols[q.state]; q.mat.color.set(c); q.mat.emissive.set(c); q.halo.material.color.set(c); });
+    F.chords.forEach((q, i) => { q.k = S.ch[i].k; q.done = S.ch[i].d; q.bad = 0; }); F.crys.forEach((q, i) => { q.lit = S.cr[i]; q.pulse = 0; }); F.bells.forEach(q => { q.t = 0; }); };
 }
 // <<<l33-LEVEL
 
@@ -5355,6 +5516,9 @@ function buildLevel9() {
   // 5 · le volcan respire
   ronchon(10.6, 36, -23.6, 'm', 5, 3.2); gem(12.4, 36, -24.6, 0x9be8ff, 0.9); basalt(5.6, 36, -24.6, 2.6);
   const breath = [k34_thermal(3, -33, 2.5, 43), k34_thermal(0, -46, 2.5, 48.5), k34_thermal(0, -59, 2.5, 54)];
+
+  // petites coulées : à enjamber d'un saut
+  lavaFlow(-3.5, 0, -0.5, 4, 1.2, 0); basalt(-3.5, 0, 2, 0.9, 0.55);
 
   // ───────── Le cratère : l'arène du Grand Ronchon
   const petals = [0, 1, 2, 3, 4, 5].map(i => { const a = i * Math.PI / 3, x = Math.sin(a) * 14, z = CZ + Math.cos(a) * 14, g = new THREE.Group(); g.position.set(x, AY, z); world.add(g);
@@ -5463,9 +5627,45 @@ function buildLevel9() {
     winE = approach(winE, L.done ? 1 : 0, dt * 0.6); const e = smooth(winE);
     star.scale.setScalar(0.01 + e * 0.99); star.position.y = AY + 1 + e * 3 + Math.sin(time * 2) * 0.15 * e; star.rotation.y = time * 1.5;
   };
+  // ── retour en arrière : tout l'état des énigmes et du combat (voir cpSnap / cpRestore)
+  const rwB = ['face', 'sleep', 'puff', 'crouch', 'sq', 'heat', 'daze', 'happy', 'yawn', 'valveK', 'capK', 'spin', 'flash'];
+  L.snap = () => ({ g: rw_snap(), cur, cap, lavaY, ph, st, stT, hits, volley, transTo, rounds, lockT, sleepT, doneT, starK, pool: pool.heat, blown: blown.slice(),
+    got: tiers.map(t => t.got.slice()), B: rwB.map(k => B[k]), pet: petals.map(q => [q.k, q.st]), bl: bells.map(b => [b.t, b.up, b.lock, b.dur]),
+    lid: L.k34_lids.map(l => [l.t, l.k]), th: L.k34_th.map(t => t.k) });
+  L.restore = (S) => { rw_restore(S.g); cur = S.cur; cap = S.cap; lavaY = S.lavaY; L.waterY = lavaY; L.lavaM.position.y = lavaY; ph = S.ph; st = S.st; stT = S.stT; hits = S.hits; volley = S.volley; transTo = S.transTo; rounds = S.rounds; lockT = S.lockT; sleepT = S.sleepT; doneT = S.doneT; starK = S.starK; pool.heat = S.pool; blown = S.blown.slice();
+    tiers.forEach((t, i) => { t.got = S.got[i].slice(); }); rwB.forEach((k, i) => { B[k] = S.B[i]; }); cone.material.opacity = 0;
+    petals.forEach((q, i) => { q.k = S.pet[i][0]; q.st = S.pet[i][1]; q.col.r = q.k >= 1 ? 0.01 : 4.2; });
+    bells.forEach((b, i) => { [b.t, b.up, b.lock, b.dur] = S.bl[i]; b.sw = 0; }); L.k34_lids.forEach((l, i) => { l.t = S.lid[i][0]; l.k = S.lid[i][1]; }); L.k34_th.forEach((t, i) => { t.k = S.th[i]; });
+    for (const b of L.k34_balls) { world.remove(b.m); b.m.material.dispose(); } L.k34_balls.length = 0; for (const w of L.k34_waves) { world.remove(w.m); w.m.geometry.dispose(); w.m.material.dispose(); } L.k34_waves.length = 0; };
 }
 // <<<l34-LEVEL
 
+// ── Retour au point de passage (rw3) : aides communes aux puzzles génériques du moteur (graines, miroirs, boutons-fleurs, arches) ──
+function r3_snapPuz() {
+  return { seeds: L.seeds.map(s => ({ x: s.x, y: s.y, z: s.z, locked: s.locked })), mir: L.mirrors.map(m => m.k), rec: L.receivers.map(r => ({ done: r.done, k: r.k })),
+    arch: L.arches ? L.arches.map(a => a.s ? [a.s.x, a.s.y, a.s.z] : null) : null };
+}
+function r3_restorePuz(st) {
+  players.forEach(p => { p.carry = null; });
+  L.seeds.forEach((s, i) => { const q = st.seeds[i]; s.by = null; s.x = q.x; s.y = q.y; s.z = q.z; s.vy = 0; s.locked = q.locked; moveCol(s.col, s.x, s.y + 1.15, s.z); s.col.dx = s.col.dy = s.col.dz = 0; s.g.position.set(s.x, s.y, s.z); });
+  L.mirrors.forEach((m, i) => { m.k = st.mir[i]; m.a = m.ta = m.k * Math.PI / 4; m.sw.rotation.y = m.a; m.bump = 0; });
+  L.receivers.forEach((r, i) => { const q = st.rec[i]; r.done = r.on = q.done; r.k = q.k; r.hit = false; });
+  if (L.arches && st.arch) L.arches.forEach((A, i) => { const q = st.arch[i], s = q && [...L.sockets, ...(L.o42 ? L.o42.socks.map(o => o.s) : [])].find(o => o.x === q[0] && o.y === q[1] && o.z === q[2]);
+    if (s && L.sockets.includes(s)) { A.s = s; A.k = 1; A.g.visible = true; A.g.position.set(s.x, s.y + 0.1, s.z); A.g.rotation.y = s.d * Math.PI / 4; A.g.scale.setScalar(1); } else { A.s = null; A.g.visible = false; A.g.scale.setScalar(0.001); } });
+}
+/** Kit glace (w5_) : blocs de glace, encoches, airs de carillon, bonshommes de neige, cibles (charges temporaires remises à zéro). */
+function r3_w5Snap() {
+  const S = L.w5;
+  return { blocks: S.blocks.map(b => ({ x: b.x, y: b.base, z: b.z, slot: S.slots.indexOf(b.slot) })), tunes: S.tunes.map(t => ({ at: t.at, done: t.done })), men: S.men.map(m => m.n), chimes: S.chimes.map(c => c.n) };
+}
+function r3_w5Restore(st) {
+  const S = L.w5; S.slots.forEach(s => { s.block = null; });
+  S.blocks.forEach((b, i) => { const q = st.blocks[i]; b.x = q.x; b.z = q.z; b.y = b.base = q.y; b.moving = b.fall = false; b.v = b.vy = 0; b.lean = 0; b.cd = 0.3; b.pop = 1; b.slot = null; b.g.rotation.set(0, 0, 0); b.g.scale.setScalar(1); b.g.position.set(b.x, b.y, b.z); moveCol(b.col, b.x, b.y + b.H, b.z); b.col.dx = b.col.dy = b.col.dz = 0;
+    if (q.slot >= 0) { b.slot = S.slots[q.slot]; b.slot.block = b; } });
+  S.slots.forEach(s => { s.on = !!s.block; s.k = s.on ? 1 : 0; });
+  S.tunes.forEach((t, i) => { t.at = st.tunes[i].at; t.done = st.tunes[i].done; }); S.men.forEach((m, i) => { m.n = st.men[i]; }); S.chimes.forEach((c, i) => { c.n = st.chimes[i]; });
+  for (const t of L.targets) { t.charge = 0; t.hold = 0; t.full = false; t.fed = false; }
+}
 // >>>l41-LEVEL
 /* ============================================================
    MONDE 4 · NIVEAU 4-1 — Le Port des Comètes  (pouvoirs : Aimant d'étoiles / Poussière de lune)
@@ -5847,6 +6047,17 @@ function buildLevel10() {
   instProp('cloud_solid_b', [[-40, -10, -20, 5, 1], [55, -4, -40, 5, 2], [-75, 8, -130, 6, 0.4], [70, 20, -200, 6, 1.7], [30, 44, -345, 7, 0.9]], { A: 0xd8d0ff, B: 0xa8a0e8 });
   m4_end();
 
+  // ───────── Retour au point de passage : constellations, ponts, comètes (bascule), nuages de poussière, comète cachée du phare
+  L.snap = () => ({ cons: S.cons.map(c => ({ next: c.next, done: c.done, t: c.t, k: c.k, on: c.stars.map(s => s.on), lit: c.stars.map(s => s.lit), ln: c.links.map(l => l.scale.z) })),
+    comets: S.comets.map(c => ({ k: c.k, kT: c.kT, on: c.on, vis: c.vis })), dusts: S.dusts.map(d => ({ charge: d.charge, hold: d.hold })), lampK });
+  L.restore = (st) => {
+    S.cons.forEach((c, i) => { const q = st.cons[i]; c.next = q.next; c.done = q.done; c.t = q.t; c.k = q.k;
+      c.stars.forEach((s, j) => { s.on = q.on[j]; s.lit = q.lit[j]; s.bump = 0; });
+      c.links.forEach((l, j) => { l.scale.z = q.ln[j]; l.visible = l.scale.z > 0.02; }); for (const set of c.sets) set.forEach((q2, j) => { q2.on = clamp(c.k * (set.length + 0.5) - j, 0, 1) > 0.35; }); });   // pas de pouf ni de son à la remise en place
+    S.comets.forEach((c, i) => { const q = st.comets[i]; c.k = q.k; c.kT = q.kT; c.on = q.on; c.vis = q.vis; c.fed = false; c.ringT = 0; });
+    S.dusts.forEach((d, i) => { const q = st.dusts[i]; d.charge = q.charge; d.hold = q.hold; d.fed = false; d.set.forEach((q2, j) => { q2.on = clamp(d.charge * 2 - j * 0.18, 0, 1) > 0.4; }); });
+    lampK = st.lampK; S.chimes.forEach(ch => { ch.t = 0; });
+  };
   L.update = (dt) => {
     s41_update(dt);
     m4_setHalo(beacon, 0.55 + Math.sin(time * 2.1) * 0.15 + lampK * 0.8);
@@ -6098,6 +6309,16 @@ function buildLevel11() {
     if (!L.done && aligned && atGoal(0, 12, -193, 2.8)) { L.done = true; L.winText = 'La grande lunette est alignée : la route des comètes s\'ouvre sous les deux lunes !'; snd(523, 0.5, 'sine', 0.08, 2); setTimeout(() => snd(784, 0.6, 'sine', 0.08, 1.5), 250); }
     winE = approach(winE, L.done ? 1 : 0, dt * 0.6); const e = smooth(winE);
     star.scale.setScalar(0.01 + (0.35 * goalK + 0.65 * e) * 0.99); star.position.y = 13.4 + e * 3 + Math.sin(time * 2) * 0.15; star.rotation.y = time * 1.5;
+  };
+  // ───────── Retour au point de passage : lunes (zones), cadrans, molettes, balance, lunette, puzzles génériques (rayons, arches)
+  L.snap = () => ({ zones: S.zones.map(Z => Z.phase), knobs: S.knobs.map(k => k.on), aK, bK, aligned, routeK, onRing, puz: r3_snapPuz() });
+  L.restore = (st) => {
+    S.zones.forEach((Z, i) => { Z.phase = st.zones[i]; Z.k = Z.phase ? [0, 1] : [1, 0]; Z.warn = 0; o42_apply(Z, true); });
+    const sk = S.zones.find(Z => Z.sky); if (sk) { S.skyK = sk.phase; o42_sky(S.skyK); }
+    S.dials.forEach(d => { d.t = 0; d.bump = 0; }); S.knobs.forEach((k, i) => { k.on = st.knobs[i]; k.e = k.on ? 1 : 0; });
+    r3_restorePuz(st.puz); aK = st.aK; bK = st.bK; grace = 0; aligned = st.aligned; onRing = st.onRing; routeK = st.routeK; goalK = aligned ? 1 : 0;
+    const n = [k1.on, k2.on, rec3.on].filter(Boolean).length; lyaw = [-1.9, -1.25, -0.6, 0][n]; lpit = [0.1, 0.22, 0.36, 0.5][n];
+    [k1.on, k2.on, rec3.on].forEach((v, i) => { board[i].was = v; }); route.forEach((q, j) => { q.on = clamp(routeK * (route.length + 0.5) - j, 0, 1) > 0.35; });
   };
   L.dbg = { colA, colB, k1, k2, rec3, Z: [SKY, Z1, Z2], get aligned() { return aligned; }, get bK() { return bK; } };
 }
@@ -6835,6 +7056,17 @@ function buildLevel12() {
     if (z > -10) return 'La neige accroche, la glace bleue glisse ! Allez patiner sur le lac, mais gare au bord de l\'île !';
     return 'Sur la glace, on met du temps à partir, à tourner et à s\'arrêter. Au fond de la patinoire, sautez sur le gros tas de neige : il fait rebondir jusqu\'à la corniche.';
   };
+  // ───────── Retour au point de passage : billard, ponts de glace, lance-copain, navette, bonhomme de neige secret
+  const quiet = (s, k) => { s.k = k > 0.05 ? 0.06 : 0.9; if (s.k === k) s.k += 0.001; };   // l'ancien k ne déclenche ni pouf ni son au prochain set()
+  L.snap = () => ({ open1, br1, br2, b1k, b2k, fe: { ...fe }, secret: secret.map(f => f.y), seen: { ...seen }, w5: r3_w5Snap() });
+  L.restore = (st) => {
+    open1 = st.open1; br1 = st.br1; br2 = st.br2; b1k = st.b1k; b2k = st.b2k; Object.assign(fe, st.fe, { wait: 0 }); Object.assign(seen, st.seen); secret.forEach((f, i) => { f.y = st.secret[i]; });
+    r3_w5Restore(st.w5);
+    bridge1.forEach((s, i) => { const k = clamp(b1k * 2.2 - i * 0.4, 0, 1); quiet(s, k); s.set(k); }); bridge2.forEach((s, i) => { const k = clamp(b2k * 3.4 - i * 0.4, 0, 1); quiet(s, k); s.set(k); });
+    frostS.forEach(s => { quiet(s, 0); s.set(0); });
+    if (post.k > 0) { post.k = 0; post.g.visible = false; post.col.r = 0.01; moveCol(post.col, post.x, -999, post.z); post.col.dy = 0; }
+    G.sl.forEach(s => { s.vx = s.vz = 0; s.run = 0; s.fly = null; s.has = false; s.air = 0; });
+  };
   L.update = (dt) => {
     for (const p of P2) { if (!p.grounded || p.down) continue; const x = p.pos.x, y = p.pos.y, z = p.pos.z;
       if (y > 3 && z < -42) seen.A = true; if (z < -86 && z > -136 && y < 3) seen.C = true; if (y > 3.9 && Math.hypot(x, z + 166) < 9) seen.D = true; if (Math.hypot(x + 41, z + 169) < 9.5) seen.E = true; if (y > 7.5 && Math.hypot(x + 41, z + 219) < 9.5) seen.F = true; }
@@ -7144,6 +7376,17 @@ function buildLevel13() {
     return 'Rejoignez tous les deux le cercle de lumière, au pied du Cœur de cristal.';
   };
   let scoreI = -1;
+  // ───────── Retour au point de passage : fleurs de givre ouvertes, toboggans réveillés, mélodie jouée et pont de glace
+  L.snap = () => ({ tuned, bridge, blooms: S.blooms.map(f => f.on), ramps: S.ramps.map(r => r.k), w5: r3_w5Snap() });
+  L.restore = (st) => {
+    r3_w5Restore(st.w5); tuned = st.tuned; bridge = st.bridge; scoreI = -2;
+    S.blooms.forEach((f, i) => { f.on = st.blooms[i]; f.k = f.on ? 1 : 0; f.tint = -1; f.shake = 0; });
+    S.ramps.forEach((r, i) => { if (!r.dyn) return; r.k = st.ramps[i]; r.g.visible = r.k > 0.01; r.g.position.y = -r.sink * (1 - smooth(r.k)); });
+    trunk.open = armW.open = armE.open = flA.on && flB.on; last.open = fl1.on && fl2.on; curtain.k = 0;
+    steps.forEach((q, i) => { const k = smooth(clamp(bridge * 1.6 - (i === 2 ? 0.6 : 0), 0, 1)); q.k = k; const y = q.y - (1 - k) * 12; q.P.g.visible = k > 0.01; q.P.g.position.y = y; q.P.top = y;
+      if (k > 0.5) { q.P.col.r = q.r; moveCol(q.P.col, q.x, y, q.z); } else { q.P.col.r = 0.01; moveCol(q.P.col, q.x, -999, q.z); } q.P.col.dy = 0; });
+    S.on[0] = S.on[1] = null;
+  };
   L.update = (dt) => {
     const t = time;
     trunk.open = armW.open = armE.open = flA.on && flB.on; last.open = fl1.on && fl2.on;
@@ -7249,7 +7492,7 @@ function g53_hook(p, inp, dt) {
     p.pos.x += gu.dx * v * gu.k * dt; p.pos.z += gu.dz * v * gu.k * dt;
     if (p.bubble <= 0 && v > 3 && Math.random() < dt * 20) fxSpark(p.pos.x, p.pos.y + 0.2, p.pos.z, -gu.dx * 3, 1, -gu.dz * 3, 0xffffff, 0.3, 0.4, 2, 1, 1);
   }
-  if (p.pos.y < p.spawn.y - 10 && !p.bubble) { puff(p.pos.x, p.pos.y + 1, p.pos.z, [0xffffff, 0xbfeaff], 12, 3, 2, 0.6, 1.2); respawn(p, true); }
+  if (p.pos.y < p.spawn.y - 10 && !p.bubble) { puff(p.pos.x, p.pos.y + 1, p.pos.z, [0xffffff, 0xbfeaff], 12, 3, 2, 0.6, 1.2); fallOut(p, true); }
 }
 
 /* ───────────────────────── BOULES ───────────────────────── */
@@ -7277,7 +7520,7 @@ function g53_strike(p) {
 }
 function g53_stamp(b, ux, uz) {
   const G = L.g53, o = g53_o3; o.position.set(b.x, b.base + 0.045, b.z); o.rotation.set(0, Math.atan2(ux, uz), 0); o.scale.set(b.r * 1.7, 1, 1.6); o.updateMatrix(); G.trk.setMatrixAt(G.trkI++ % G.trkN, o.matrix); G.trk.instanceMatrix.needsUpdate = true;
-  puff(b.x - ux * b.r * 0.8, b.base + 0.25, b.z - uz * b.r * 0.8, [0xffffff, 0xe3ecfb], 2, 1, 0.8, 0.5, 0.9); snd(95 + b.r * 22, 0.09, 'sine', 0.022, 0.5);
+  puff(b.x - ux * b.r * 0.8, b.base + 0.25, b.z - uz * b.r * 0.8, [0xffffff, 0xe3ecfb], 2, 1, 0.8, 0.5, 0.9); if (time - (b.sndT ?? -9) > 0.4) { b.sndT = time; snd(95 + b.r * 22, 0.09, 'sine', 0.012, 0.5); }
 }
 function g53_ballReset(b, keepSize) {
   puff(b.x, b.base + b.r, b.z, [0xffffff, 0xdfeaff], 14, 3, 2, 0.6, 1.4); snd(190, 0.2, 'sine', 0.05, 0.5);
@@ -7495,6 +7738,7 @@ function g53_giant(x, y, z) {
   gi.wake = () => { if (gi.state) return; gi.state = 1; gi.k = 0; };
   gi.greet = () => { gi.hi = 2.4; snd(520, 0.3, 'triangle', 0.06, 1.4); setTimeout(() => snd(700, 0.25, 'triangle', 0.05, 1.3), 160); };
   gi.col = addCol(x, y + 9, z, 3.4, 9, {});
+  gi.setState = (v) => { gi.state = v; gi.k = v === 2 ? 1 : 0; gi.hi = 0; gi.nz = v === 2 ? 1 : 0; open.visible = v === 2; closed.visible = v !== 2; nose.scale.setScalar(v === 2 ? 1 : 0.01); scarf.visible = smile.visible = v === 2; };   // retour au point de passage (sans fanfare)
   gi.update = (dt, t) => {
     if (gi.state === 1) { gi.k = Math.min(1, gi.k + dt / 2.6); const k = gi.k;
       if (k > 0.12 && !open.visible) { open.visible = true; closed.visible = false; snd(660, 0.2, 'sine', 0.06, 1.5); fxSparkle(x, y + 11.5, z + 2, [0xffffff, 0xffd98a], 14, 3, 0.8, 1); }
@@ -7521,7 +7765,8 @@ function g53_arm(shoulder, elbow, tip, cols, topFn) {
   const s1 = seg(shoulder, elbow, 0.95, 0.9), s2 = seg(elbow, tip, 0.95, 0.75);
   const cs = cols.map(([x, z], i) => { const c = addCol(x, -999, z, 1.25, 1.2, {}); c.dx = c.dy = c.dz = 0; return { c, x, z, top: topFn(i), on: false }; });
   const A = { k: 0, set: (k) => { A.k = k; const k1 = clamp(k / 0.3, 0, 1), k2 = clamp((k - 0.3) / 0.7, 0, 1); s1.m.visible = k1 > 0; s1.m.scale.set(1, Math.max(0.001, s1.len * k1), 1); s2.m.visible = k2 > 0; s2.m.scale.set(1, Math.max(0.001, s2.len * k2), 1);
-    cs.forEach((q, i) => { const on = k2 * cs.length > i + 0.4; if (on !== q.on) { q.on = on; moveCol(q.c, q.x, on ? q.top : -999, q.z); q.c.dx = q.c.dy = q.c.dz = 0; if (on) { puff(q.x, q.top, q.z, [0xffffff, 0xdfeaff], 6, 2, 1.5, 0.5, 1); snd(300 + i * 40, 0.12, 'triangle', 0.04, 1.2); } } }); } };
+    cs.forEach((q, i) => { const on = k2 * cs.length > i + 0.4; if (on !== q.on) { q.on = on; moveCol(q.c, q.x, on ? q.top : -999, q.z); q.c.dx = q.c.dy = q.c.dz = 0; if (on && !A.q) { puff(q.x, q.top, q.z, [0xffffff, 0xdfeaff], 6, 2, 1.5, 0.5, 1); snd(300 + i * 40, 0.12, 'triangle', 0.04, 1.2); } } }); } };
+  A.setQuiet = (k) => { A.q = true; A.set(k); A.q = false; };
   return A;
 }
 
@@ -7536,7 +7781,7 @@ function g53_step(t, dt) {
     near = Math.min(near, d);
     if (d < 60 && (gu.w > 0.05 || gu.k > 0.02)) {
       const n = (gu.k * 55 + gu.w * 14) * dt + Math.random(); let c = Math.floor(n); for (let i = 0; i < c; i++) { const pl = players[mode === 'solo' ? active : (Math.random() < 0.5 ? 0 : 1)], px = pl.pos.x + (Math.random() - 0.5) * 30, pz = pl.pos.z + (Math.random() - 0.5) * 30; if (!gu.inZ(px, pl.pos.y, pz)) continue; fxSpark(px - gu.dx * 8, pl.pos.y + 0.4 + Math.random() * 4, pz - gu.dz * 8, gu.dx * 22, 0, gu.dz * 22, 0xffffff, 0.45, 0.55, 2, 0, 0); }
-      gu.whistle -= dt; if (gu.whistle <= 0 && d < 40) { gu.whistle = 0.22; if (gu.k < 0.5) snd(260 + gu.w * 520, 0.3, 'sine', 0.016 * gu.w, 1.3); else snd(200 + Math.random() * 50, 0.3, 'sawtooth', 0.01, 0.8); }
+      const st2 = gu.on ? 2 : gu.w > 0.05 ? 1 : 0; if (st2 !== gu.snd && d < 40) { if (st2 === 1) snd(330, 0.9, 'sine', 0.018, 1.6); else if (st2 === 2) snd(170, 1.1, 'sine', 0.022, 0.55); } gu.snd = st2;   // un souffle à l'annonce, un autre à la rafale (plus de sifflement continu)
     }
   }
   if (G.flagIM) { const o = g53_o3;
@@ -7697,6 +7942,25 @@ function buildLevel14() {
     if (z < -14) return 'Pousse la boule en marchant contre elle : sur la neige, elle grossit en roulant. Il la faut aussi grosse que l\'anneau gravé sur la plaque.';
     return 'Pousse la boule de neige : elle grossit en roulant sur la neige ! (Un panneau explique tout.)';
   };
+  // ───────── Retour au point de passage : boules, plaques de pesée, glace fine, marches, bonhomme géant et son bras
+  const quiet = (r, k) => { r.k = k > 0.05 ? 0.06 : 0.9; if (r.k === k) r.k += 0.001; };
+  L.snap = () => ({ st: { ...st }, w5: r3_w5Snap(), ringCol: ring2.m.color.getHex(), giant: giant.state,
+    balls: G.balls.map(b => ({ x: b.x, z: b.z, base: b.base, r: b.r, mode: b.mode, nopush: b.nopush, lock: b.lock ? [...b.lock] : null })),
+    scales: G.scales.map(c => ({ done: c.done, ball: G.balls.indexOf(c.ball) })), thins: G.thins.map(t => ({ dead: t.dead })), secret: secret.map(f => ({ x: f.x, y: f.y, z: f.z, fall: f.fall || 0 })) });
+  L.restore = (q) => {
+    r3_w5Restore(q.w5); Object.assign(st, q.st); st.k1 = q.st.k1 || 0; st.k5 = q.st.k5 || 0;
+    G.balls.forEach((b, i) => { const o = q.balls[i], home = o.mode === 'rail' || o.mode === 'fall' || (o.mode === 'free' && o.nopush);
+      if (home) { b.x = b.home[0]; b.z = b.home[2]; b.base = b.home[1]; b.r = b.keep ? o.r : b.r0; b.mode = 'free'; b.lock = null; } else { b.x = o.x; b.z = o.z; b.base = o.base; b.r = o.r; b.mode = o.mode; b.lock = o.lock ? [...o.lock] : null; }
+      b.vx = b.vz = b.vy = 0; b.rvx = b.rvz = 0; b.rail = null; b.nopush = false; b.recallT = 0; b.still = 0; b.pop = 1; b.cd = 0.3; b.lean = 0; b.sq = 0; b.trk = 0; g53_ballDraw(b, 0, 0, 0); });
+    G.scales.forEach((c, i) => { const o = q.scales[i]; c.done = o.done; c.ball = o.ball >= 0 ? G.balls[o.ball] : null; c.small = false; c.k = c.done ? 1 : 0; });
+    G.thins.forEach((t, i) => { t.crack = 0; t.cm.opacity = 0; t.cr.visible = false; t.used = 0; t.n = 0; t.dead = q.thins[i].dead;
+      if (t.dead) { t.state = 'gone'; t.wait = 3; t.g.visible = false; moveCol(t.col, t.x, -999, t.z); t.col.dx = t.col.dy = t.col.dz = 0; }
+      else { t.state = 'ok'; t.g.visible = true; t.g.position.set(t.x, t.y, t.z); moveCol(t.col, t.x, t.y, t.z); t.col.dx = t.col.dy = t.col.dz = 0; } });
+    stairs1.forEach((r, i) => { const k = clamp(st.k1 * 2 - i * 0.7, 0, 1); quiet(r, k); r.set(k); });
+    stairsE.forEach((r, i) => { const k = clamp(st.k5 * 3.4 - i * 0.65, 0, 1); quiet(r, k); r.set(k); });
+    arm.setQuiet(st.armK); giant.setState(q.giant); ring2.m.color.set(q.ringCol);
+    secret.forEach((f, i) => { const o = q.secret[i]; f.x = o.x; f.y = o.y; f.z = o.z; f.fall = o.fall; });
+  };
   L.update = (dt) => {
     // marches de la plaque 1
     st.k1 = approach(st.k1 || 0, st.open1 ? 1 : 0, dt * 0.8); stairs1.forEach((s, i) => s.set(clamp(st.k1 * 2 - i * 0.7, 0, 1)));
@@ -7807,6 +8071,7 @@ function loadLevel(i) {
   Object.assign(L, { solution: null, colliders: [], plates: [], fireflies: [], targets: [], tick: [], tufts: [], hints: [], powers: [], update: null, done: false, winT: 0, winShown: false, winPos: [0, 0, 0], winText: '', collected: 0, waterY: null, enemies: [], statics: [], onStrike: null, cull: [], sockets: [], arches: null, mirrors: [], emitters: [], receivers: [], seeds: [], shots: [], tipT: 7, lava: false, volc: null, jets: [], rayMax: 70, hintFn: null, lavaM: null, onStrike: null, grav: 1, playerHook: null });
   seed = 1234 + i * 977; curLevel = i; plain = false; LEVELS[i].build(); finishLevel(); setTheme(LEVELS[i].tune ?? LEVELS[i].world);
   players.forEach((p, k) => { p.spawn.set(k ? 1.3 : -1.3, 0, 3); respawn(p, true); p.rot = p.face = Math.PI; p.cam3.yaw = 0; p.cam3.pitch = TUNE.camPitch; p.cam3.target.copy(p.pos); p.powCd = 0; p.latch = false; p.atkT = p.inv = p.knock = 0; p.hp = 3; p.down = 0; p.carry = null; p.tpCd = 0; p.cpRef = null; });
+  L.cpS = cpSnap(null); L.cpG = null; L.wipe = null; $('wipe').classList.remove('on'); $('wipe').style.display = 'none';
   refreshTags();
 }
 
@@ -7831,10 +8096,17 @@ const VEGS = [
 ];
 const ACCS = ['Aucun', 'Chapeau de paille', 'Couronne', 'Lunettes', 'Nœud papillon', 'Fleur', 'Bonnet', 'Casquette', 'Écharpe', 'Antennes', 'Chapeau de magicien', 'Auréole d\'étoiles'];
 /** Boutique : les lucioles récoltées (meilleur score de chaque niveau, cumulé) sont une monnaie commune aux deux héros ; un accessoire acheté sert aux deux. */
-const ACC_PRICE = [0, 10, 50, 20, 15, 10, 30, 25, 35, 40, 60, 80], ACC_ICON = ['🙂', '👒', '👑', '👓', '🎀', '🌼', '🧶', '🧢', '🧣', '🐝', '🧙', '💫'];
+const ACC_PRICE = [0, 10, 50, 20, 15, 10, 30, 25, 35, 40, 60, 80];
+/** Légumes : le petit pois et la carotte sont offerts, les autres s'achètent aussi à la boutique. */
+const VEG_PRICE = [0, 0, 40, 25, 35, 50];
+/** Armes jouets (bois, mousse, caoutchouc) : elles changent l'objet tenu, le geste, le son et les effets du coup (touche du tourbillon), JAMAIS ses règles (même durée, même délai, même portée). 0 = aucune : le tourbillon d'origine. */
+const WPNS = ['Aucune', 'Bâton de bois', 'Épée en bois', 'Nunchaku en mousse', 'Marteau en caoutchouc', 'Baguette magique'];
+const WPN_PRICE = [0, 30, 45, 60, 75, 90];
 let progReady = false;   // les personnages sont créés avant la lecture de la sauvegarde : on les refait juste après
 const flyTotal = () => progReady ? LEVELS.reduce((a, l) => a + (prog.best[l.name] || 0), 0) : 0;
 const accOK = (k) => k % ACCS.length === 0 || (progReady && prog.owned.includes(k % ACCS.length));
+const vegOK = (k) => !VEG_PRICE[k % VEGS.length] || (progReady && prog.vegs.includes(k % VEGS.length));
+const wpnOK = (k) => !(k | 0) || (progReady && prog.weapons.includes(k | 0));
 const wallet = () => Math.max(0, flyTotal() - (progReady ? prog.spent : 0));
 
 /* --- matériaux des héros : aplat toon + couleurs par sommet (dégradé peint : clair en haut, plus sombre et saturé en bas)
@@ -7879,9 +8151,118 @@ const swooshGeo = (() => {
   g.setAttribute('color', new THREE.BufferAttribute(c, 4)); g.rotateX(-Math.PI / 2); return g;
 })();
 
+/* ============================================================
+   ARMES JOUETS — modèle tenu dans la main droite, gestes, sons et effets du coup
+   ============================================================ */
+let wpnMat = null;
+const _wm = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+/** Fond les pièces [géométrie, couleur, matrice] en UN maillage, contour compris (coque retournée, peinte à l'encre, dans la même géométrie) : un seul appel de dessin. */
+function wpnMesh(parts, ink, into) {
+  const geos = [];
+  for (const [geo, color, mtx] of parts) {
+    const g = prepGeo(geo, mtx), sh = g.clone(), Q = sh.attributes.position, N = sh.attributes.normal, w = 0.017;
+    for (let i = 0; i < Q.count; i++) { Q.setXYZ(i, Q.getX(i) + N.getX(i) * w, Q.getY(i) + N.getY(i) * w, Q.getZ(i) + N.getZ(i) * w); N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); }
+    for (let i = 0; i < Q.count; i += 3) for (const A of [Q, N]) { const x = A.getX(i + 1), y = A.getY(i + 1), z = A.getZ(i + 1); A.setXYZ(i + 1, A.getX(i + 2), A.getY(i + 2), A.getZ(i + 2)); A.setXYZ(i + 2, x, y, z); }
+    geos.push(paintGeo(g, color, 1.08, 0.86), paintGeo(sh, ink, 1, 1)); geo.dispose();
+  }
+  wpnMat ??= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
+  const m = new THREE.Mesh(mergeGeometries(geos), wpnMat); geos.forEach(g => g.dispose()); m.castShadow = false; m.receiveShadow = false; into.add(m); return m;
+}
+/** Construit l'arme w dans la main du bras `arm` (le bras droit du héros : arms[0], côté -x). Repère de l'arme : la poignée est à l'origine, la pointe vers +z. Rend { W, sw (brin libre du nunchaku), rest (inclinaison au repos) }. */
+function makeWpn(w, team, arm) {
+  const W = new THREE.Group(), H = Math.PI / 2, ink = dim(team, 0.5), parts = [], capZ = (r, l, z, col, sx = 1, sz = 1) => [new THREE.CapsuleGeometry(r, l, 3, 8), col, _wm(0, 0, z, H, 0, 0, sx, 1, sz)], cylZ = (r, l, z, col, seg = 8, r2 = r) => [cyl(r2, r, l, seg), col, _wm(0, 0, z, H)];
+  W.position.set(0, -0.36, 0.03); W.scale.setScalar(1.15); W.rotation.order = 'ZYX'; arm.add(W); let sw = null, rest = -0.6;
+  if (w === 1) {   // bâton de bois : tenu par le milieu
+    parts.push(cylZ(0.04, 1.26, 0, 0xd9a05e), cylZ(0.05, 0.3, 0, 0xfff3e0), cylZ(0.052, 0.1, 0.55, lite(team, 0.1)), cylZ(0.052, 0.1, -0.55, lite(team, 0.1)), [sphere(0.055, 8, 6), 0xf2d27a, _wm(0, 0, 0.64)], [sphere(0.055, 8, 6), 0xf2d27a, _wm(0, 0, -0.64)]); rest = -0.42;
+  }
+  if (w === 2) {   // épée en bois : lame arrondie et plate, garde aux couleurs de l'équipe
+    parts.push(capZ(0.062, 0.5, 0.45, 0xf0c98a, 1.2, 0.42), [new THREE.CapsuleGeometry(0.042, 0.2, 3, 8), team, _wm(0, 0, 0.11, 0, 0, H)], cylZ(0.034, 0.18, 0, 0x9a6240, 7), [sphere(0.052, 8, 6), COL.gold, _wm(0, 0, -0.12)]); rest = -0.75;
+  }
+  if (w === 3) {   // nunchaku en mousse : un bâtonnet dans la main, l'autre au bout de la cordelette
+    const st = (z) => [capZ(0.055, 0.27, z, 0x4fc4ee), cylZ(0.06, 0.055, z + 0.12, 0xffe45c), cylZ(0.06, 0.055, z - 0.12, 0xffe45c)];
+    parts.push(...st(0.02)); sw = new THREE.Group(); sw.position.z = 0.21; sw.rotation.x = 1.3; W.add(sw);
+    wpnMesh([cylZ(0.015, 0.16, 0.075, 0xfff3e0, 5), ...st(0.34)], ink, sw); rest = -0.3;
+  }
+  if (w === 4) {   // marteau en caoutchouc : grosse tête rouge qui fait « bonk »
+    parts.push(cylZ(0.036, 0.5, 0.17, 0xffd84a, 8, 0.04), cylZ(0.046, 0.15, 0, 0xfff3e0), [cyl(0.15, 0.15, 0.27, 14), 0xff5a5a, _wm(0, 0, 0.5)], [cyl(0.165, 0.165, 0.05, 14), 0xfff3e0, _wm(0, 0.15, 0.5)], [cyl(0.165, 0.165, 0.05, 14), 0xfff3e0, _wm(0, -0.15, 0.5)]); rest = -1.0;
+  }
+  if (w === 5) {   // baguette magique : deux étoiles croisées au bout
+    const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k * 0.6283, r = k % 2 ? 0.058 : 0.135; k ? sh.lineTo(Math.sin(a) * r, Math.cos(a) * r) : sh.moveTo(0, r); }
+    const star = () => new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025);
+    parts.push(cylZ(0.024, 0.46, 0.15, 0x7b5fd8, 6), cylZ(0.029, 0.07, -0.06, 0xfff3e0, 6), cylZ(0.029, 0.06, 0.36, 0xfff3e0, 6), [star(), 0xffe45c, _wm(0, 0, 0.49, H)], [star(), 0xffd23c, _wm(0, 0, 0.49, H, H)]); rest = -0.85;
+  }
+  wpnMesh(parts, ink, W); W.rotation.x = rest;
+  return { W, sw, rest };
+}
+const wpnOn = (p) => p.char.wpn && !p.carry && !p.down ? p.char.wpn : 0;   // en portant l'ami ou dans la bulle de secours : tourbillon d'origine
+/** Vrille du corps pendant le coup (k : 0 → 1 sur les 0,34 s). */
+function wpnSpin(w, k) {
+  if (w === 1) return smooth(k) * Math.PI * 2;
+  if (w === 2) return -(k < 0.5 ? lerp(0.6, -0.75, 1 - (1 - k / 0.5) ** 2) : lerp(-0.75, 0, smooth((k - 0.5) / 0.5))) * Math.min(1, k / 0.07);
+  if (w === 3) return Math.sin(k * 9.4248) * 0.32;
+  if (w === 5) return Math.sin(k * 6.2832) * 0.22;
+  return 0;
+}
+const wpnHop = (w, k) => w === 4 ? (k < 0.5 ? Math.sin(k / 0.5 * Math.PI) * 0.42 : 0) : w === 5 ? Math.sin(k * Math.PI) * 0.14 : w === 2 && k > 0.55 ? Math.sin((k - 0.55) / 0.45 * Math.PI) * 0.1 : 0;
+/** Pose [rx, rz] du bras i à l'instant k du coup. Bras à l'horizontale : rx = -π/2, rz = angle autour du héros. Les poses sont écrites pour une arme tenue côté +x, puis retournées (l'arme est dans la main droite, côté -x). */
+const wpnArm = (w, k, i) => { const r = wpnArm0(w, k, 1 - i); r[1] = -r[1]; return r; };
+function wpnArm0(w, k, i) {
+  const s = i ? 1 : -1;
+  if (w === 1) return [-1.5, -s * 0.45];                                              // deux mains devant, le bâton tournoie
+  if (w === 2) { if (!i) return [0.35, -0.85];                                         // taille de droite à gauche, puis l'épée levée
+    return k < 0.5 ? [-1.57, lerp(2.0, -1.0, 1 - (1 - k / 0.5) ** 2)] : [lerp(-1.57, -2.95, smooth(Math.min(1, (k - 0.5) / 0.28))), lerp(-1.0, 0.3, smooth(Math.min(1, (k - 0.5) / 0.28)))]; }
+  if (w === 3) return i ? [-1.35, -0.15 - Math.sin(k * 9.4248) * 0.85] : [-1.0, 0.55]; // trois petits coups gauche-droite-gauche, l'autre main en garde
+  if (w === 4) { const rx = k < 0.42 ? lerp(-1.3, -3.3, 1 - (1 - k / 0.42) ** 2) : k < 0.56 ? lerp(-3.3, -0.85, ((k - 0.42) / 0.14) ** 2) : -0.85 - Math.sin((k - 0.56) / 0.44 * Math.PI) * 0.3; return [rx, -s * 0.22]; }
+  return i ? [-2.6 + Math.sin(k * 6.2832) * 0.25, 0.35] : [0.1, -0.95];                // baguette levée qui dessine un cercle
+}
+const _wq1 = new THREE.Quaternion(), _wq2 = new THREE.Quaternion(), _we = new THREE.Euler(), _wv = new THREE.Vector3(), _wz = new THREE.Vector3(0, 0, 1);
+/** Brin libre du nunchaku : pend vers le bas (avec un peu de retard sur la course). k : part du chemin faite cette image. */
+function wpnHang(c, vx, vz, k) { c.W.getWorldQuaternion(_wq1).invert(); _wv.set(-vx * 0.035, -1, -vz * 0.035).normalize().applyQuaternion(_wq1); _wq2.setFromUnitVectors(_wz, _wv); c.wsw.quaternion.slerp(_wq2, k); }
+/** Orientation de l'arme : hors du coup elle garde son aplomb quand le bras se lève ; pendant le coup (wk ≥ 0) elle suit le geste. */
+function wpnUpdate(p, c, wa, wk, ek) {
+  const W = c.W, a = c.arms[0], H = Math.PI / 2;
+  if (wk >= 0) {
+    let rx = H, ry = 0, rz = 0;
+    if (wa === 1) rz = H + 0.45 + smooth(wk) * Math.PI;
+    else if (wa === 3) rx = H - 0.45;
+    else if (wa === 4) rx = H - (wk < 0.42 ? 0.55 * Math.min(1, wk / 0.2) : wk < 0.56 ? 0.55 * (1 - (wk - 0.42) / 0.14) : 0);
+    else if (wa === 5) { rx = H + Math.cos(wk * 12.566) * 0.42; ry = Math.sin(wk * 12.566) * 0.42; }
+    W.rotation.set(rx, -ry, -rz);
+    if (c.wsw) { _wq2.setFromEuler(_we.set(0, Math.cos(wk * 9.4248) * 1.3, 0)); c.wsw.quaternion.slerp(_wq2, 0.65); }
+  } else {
+    const k = ek(18), per = c.wpn === 1 ? Math.PI : 6.2832; let dz = -a.rotation.z - W.rotation.z; dz -= Math.round(dz / per) * per;
+    W.rotation.x += ((p.carry ? Math.max(c.wrest, -0.25) : c.wrest) - a.rotation.x * 0.5 - W.rotation.x) * k; W.rotation.y -= W.rotation.y * k; W.rotation.z += dz * ek(30);
+    if (c.wsw) wpnHang(c, p.vel.x, p.vel.z, ek(16));
+  }
+}
+/** Son et effet au départ du coup (chaque arme a les siens ; le tourbillon d'origine garde les siens). */
+function wpnStart(p, w) {
+  const x = p.pos.x, y = p.pos.y, z = p.pos.z; p.char.an.wfx = 0;
+  if (w === 1) { snd(250, 0.3, 'triangle', 0.05, 1.7); setTimeout(() => snd(330, 0.16, 'triangle', 0.03, 1.5), 150); ring(x, y + 0.75, z, 0xf2d27a, 2.7, 0.3); puff(x, y + 0.25, z, [0xfff3e0, 0xf2d27a], 6, 4, 0.4, 0.3, 1, 0); }
+  if (w === 2) { snd(1150, 0.13, 'sawtooth', 0.022, 0.3); ring(x, y + 0.7, z, 0xffffff, 2.7, 0.22); }
+  if (w === 3) ring(x, y + 0.7, z, 0x8fdcff, 2.5, 0.3);
+  if (w === 4) snd(320, 0.13, 'sine', 0.05, 1.8);
+  if (w === 5) { [1047, 1319, 1568, 2093].forEach((f, j) => setTimeout(() => snd(f, 0.14, 'sine', 0.032), j * 55)); ring(x, y + 0.12, z, 0xffe45c, 2.7, 0.34); }
+}
+/** Effets calés sur le geste (traînée de la lame, tapes du nunchaku, « bonk » du marteau, spirale d'étoiles). Purement visuel et sonore. */
+function wpnFx(p, c, w, k, spin) {
+  const an = c.an, x = p.pos.x, y = p.pos.y, z = p.pos.z, fx = Math.sin(p.rot), fz = Math.cos(p.rot);
+  if (w === 1 && Math.random() < 0.6) { const a = p.rot + spin; fxSpark(x + Math.sin(a) * 1.2, y + 0.7, z + Math.cos(a) * 1.2, Math.cos(a) * 2.5, 0.4, -Math.sin(a) * 2.5, Math.random() < 0.5 ? 0xfff3e0 : 0xf2d27a, 0.3, 0.3, 0, 0, 3); }
+  if (w === 2) {
+    if (k < 0.5) { const a = p.rot + spin - lerp(2.0, -1.0, 1 - (1 - k / 0.5) ** 2); fxSpark(x + Math.sin(a) * 1.25, y + 0.75, z + Math.cos(a) * 1.25, 0, 0.6, 0, Math.random() < 0.5 ? 0xffffff : 0xffe9a8, 0.3, 0.28, 2, 0, 2); }
+    else if (k > 0.72 && !an.wfx) { an.wfx = 1; snd(1568, 0.16, 'sine', 0.035); fxSparkle(x + fx * 0.25, y + c.H + 0.85, z + fz * 0.25, [0xffe45c, 0xffffff], 5, 1.6, 0.45, 0.8); }
+  }
+  if (w === 3 && k >= ((an.wfx | 0) * 2 + 1) / 6 && (an.wfx | 0) < 3) { const n = an.wfx | 0, sd = n === 1 ? -1 : 1; an.wfx = n + 1; snd(470 + n * 130, 0.06, 'square', 0.026, 0.6);
+    for (let j = 0; j < 3; j++) fxSpark(x + fx * 1.1 + fz * sd * 0.45, y + 0.8, z + fz * 1.1 - fx * sd * 0.45, fx * 1.5 + (Math.random() - 0.5) * 3, 1 + Math.random(), fz * 1.5 + (Math.random() - 0.5) * 3, j ? 0xffffff : 0xffe45c, 0.3, 0.35, 1, 2, 2); }
+  if (w === 4 && k >= 0.56 && !an.wfx) { an.wfx = 1; const hx = x + fx * 0.8, hz = z + fz * 0.8; p.sqV = -4.5;
+    snd(185, 0.2, 'sine', 0.09, 0.45); snd(540, 0.06, 'square', 0.028, 0.5); shake(0.09); ring(hx, y + 0.07, hz, 0xffffff, 3.0, 0.4); ring(hx, y + 0.09, hz, 0xff8a8a, 1.7, 0.28);
+    fxDust(hx, y, hz, 10, 0xfff3e0, 3, 0.9); fxStars(hx, y + 0.55, hz, 4, [0xffe45c, 0xffffff]); }
+  if (w === 5) for (const o of [0, Math.PI]) { const a = k * 12.566 + o + p.rot, r = 0.55 + k * 1.1; fxSpark(x + Math.cos(a) * r, y + 0.2 + k * 1.6, z + Math.sin(a) * r, -Math.sin(a) * 1.6, 0.5, Math.cos(a) * 1.6, fxPick([0xffe45c, 0xffffff, 0xffa8dc]), 0.34, 0.5, 1, 0, 2); }
+}
+
 function makeChar(slot, cfg) {
   plain = true;
-  const v = VEGS[cfg.veg % VEGS.length], team = SLOT[slot];
+  const v = VEGS[cfg.prev || vegOK(cfg.veg) ? cfg.veg % VEGS.length : slot ? 0 : 1], team = SLOT[slot];
   const mat = charMat(lite(team, 0.3), 0.6), matSoft = charMat(0xffffff, 0.25), flat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig); scene.add(root);
   // corps : profil tourné autour de l'axe vertical
@@ -7944,6 +8325,8 @@ function makeChar(slot, cfg) {
   if (acc === 10) { A.position.y = hy - 0.04; A.scale.setScalar(hs); M(cyl(0.5, 0.52, 0.04, 22), 0x6b4fc8, 0, 0, 0, A); M(new THREE.ConeGeometry(0.3, 0.78, 18), 0x6b4fc8, 0, 0.4, 0, A).rotation.z = 0.12; M(cyl(0.305, 0.305, 0.08, 18), COL.gold, 0, 0.06, 0, A); for (let k = 0; k < 3; k++) M(new THREE.OctahedronGeometry(0.045), COL.gold, Math.cos(k * 2.1) * 0.2, 0.25 + k * 0.12, Math.sin(k * 2.1) * 0.2 + 0.05, A); }
   if (acc === 11) { A.position.y = hy + 0.32; A.scale.setScalar(hs); M(new THREE.TorusGeometry(0.3, 0.025, 6, 28), COL.gold, 0, 0, 0, A).rotation.x = Math.PI / 2; for (let k = 0; k < 5; k++) { const a = k * 1.257; M(new THREE.OctahedronGeometry(0.07), 0xfff27a, Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3, A).scale.y = 1.4; } }
   fuse(A, mat, () => true, [1.08, 0.82]); A.userData.p0 = A.position.clone(); A.userData.r0 = A.rotation.clone();
+  // arme jouet, tenue dans la main droite
+  const wpn = cfg.prev || wpnOK(cfg.wpn) ? (cfg.wpn | 0) % WPNS.length : 0, wp = wpn ? makeWpn(wpn, team, arms[0]) : null;
   // parachute-feuille pour planer
   const para = new THREE.Group(); para.position.y = H + 0.7; rig.add(para); para.scale.setScalar(0.01);
   M(cyl(0.028, 0.034, 0.8, 6), COL.leaf, 0, -0.4, 0, para);
@@ -7957,7 +8340,7 @@ function makeChar(slot, cfg) {
   plain = false;
   const an = { wasG: true, vy: 0, aj: 1, hp: 3, spinT: 0, hurtT: 0, lean: 0, bank: 0, dk: 0, tx: 0, tz: 0, tvx: 0, tvz: 0, pv: new THREE.Vector3(), paraS: 0.01, paraV: 0, look: 0, lookP: 0, sac: [0, 0], sacT: 1, gest: 0, gestT: 4 + slot * 2.5, idle: 0, fs: [0, 0], ahead: new THREE.Vector3(), air: 0,
     mood: { brow: 0, browY: 0, open: 0, smile: 1, squint: 1 }, trail: 0 };
-  return { root, rig, body, face, eyes, pupils, brows, mouth, smile, openG, feet, arms, top, leaves, A, para, sw, bub, blob, color: v.main, team, es, H, an };
+  return { root, rig, body, face, eyes, pupils, brows, mouth, smile, openG, feet, arms, top, leaves, A, para, sw, bub, blob, color: v.main, team, es, H, an, wpn, W: wp?.W, wsw: wp?.sw, wrest: wp?.rest };
 }
 
 world = new THREE.Group();   // parent provisoire le temps de créer les personnages
@@ -8017,7 +8400,7 @@ function inputFor(i) {
 /* --- curseur de manette pour le menu, la carte, les paramètres et l'écran de victoire --- */
 let uiFocus = null; const uiRep = [0, 0], uiDir = [null, null];
 function uiLayer() { return settingsOpen ? $('settings') : $('shop').style.display === 'flex' ? $('shop') : $('map').style.display === 'flex' ? $('map') : $('win').style.display === 'flex' ? $('win') : state === 'menu' ? $('menu') : null; }
-function uiSet(e) { if (uiFocus !== e) uiFocus?.classList.remove('padfocus'); uiFocus = e; if (e) { e.classList.add('padfocus'); e.scrollIntoView({ block: 'nearest' }); if (e.closest('#shop')) shopPreview(e.dataset.buy ? +e.dataset.buy : -1); } }
+function uiSet(e) { if (uiFocus !== e) uiFocus?.classList.remove('padfocus'); uiFocus = e; if (e) { e.classList.add('padfocus'); e.scrollIntoView({ block: 'nearest' }); if (e.closest('#shop')) shopPreview(e.dataset.buy || ''); } }
 function uiItems() { const layer = uiLayer(); return layer ? [...layer.querySelectorAll('button, input, select')].filter(e => !e.disabled && e.offsetParent !== null) : []; }
 function uiCurrent(items) {
   if (uiFocus && items.includes(uiFocus)) { if (uiFocus.classList.contains('padfocus')) return true; uiSet(uiFocus); return false; }
@@ -8062,7 +8445,8 @@ function pollPads() {
 for (const i of [0, 1]) {
   $('cust' + i).innerHTML = `<h3>${NAMES[i]} <small>· joueur ${i + 1}</small></h3>
     <div class="lbl">Légume</div><div class="row"><button class="ar" data-k="veg" data-i="${i}" data-d="-1">◀</button><span id="veg${i}"></span><button class="ar" data-k="veg" data-i="${i}" data-d="1">▶</button></div>
-    <div class="lbl">Accessoire</div><div class="row"><button class="ar" data-k="acc" data-i="${i}" data-d="-1">◀</button><span id="acc${i}"></span><button class="ar" data-k="acc" data-i="${i}" data-d="1">▶</button></div>`;
+    <div class="lbl">Accessoire</div><div class="row"><button class="ar" data-k="acc" data-i="${i}" data-d="-1">◀</button><span id="acc${i}"></span><button class="ar" data-k="acc" data-i="${i}" data-d="1">▶</button></div>
+    <div class="lbl">Arme</div><div class="row"><button class="ar" data-k="wpn" data-i="${i}" data-d="-1">◀</button><span id="wpn${i}"></span><button class="ar" data-k="wpn" data-i="${i}" data-d="1">▶</button></div>`;
   $('set' + i).innerHTML = `<b>${NAMES[i]} · joueur ${i + 1}</b>
     <label><span style="flex:1 1 100%">Sensibilité caméra <b style="display:inline;color:var(--vi2)" id="sensV${i}"></b></span><input type="range" id="sens${i}" min="0.3" max="2.5" step="0.1" style="width:100%"></label>
     <label style="justify-content:space-between"><span>Inverser l'axe horizontal (X)</span><input type="checkbox" id="invX${i}"></label>
@@ -8087,7 +8471,7 @@ const WDECO = [
   '<svg class="deco" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice"><path d="M250 16a20 20 0 1 0 16 36a16 16 0 1 1 -16-36z" fill="#fff6c8"/><g fill="#fff"><circle cx="150" cy="30" r="2.2"/><circle cx="190" cy="80" r="1.8"/><circle cx="120" cy="90" r="2"/><circle cx="290" cy="90" r="2.4"/><circle cx="210" cy="20" r="1.6"/><path d="M170 50l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M270 100l1.6 5 5 1.6-5 1.6-1.6 5-1.6-5-5-1.6 5-1.6z"/></g></svg>',
   '<svg class="deco" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice"><path d="M120 120L190 40L222 78L250 28L300 96V120z" fill="#9fd0f0"/><path d="M190 40l-16 18 12-4 8 8 8-10 8 6zM250 28l-14 20 10-4 8 8 8-8 10 8z" fill="#fff"/><g fill="#fff"><circle cx="140" cy="30" r="2.4"/><circle cx="110" cy="62" r="1.8"/><circle cx="168" cy="18" r="1.6"/><circle cx="284" cy="30" r="2"/></g></svg>',
 ];
-const prog = { done: {}, best: {}, tot: {}, all: false, spent: 0, owned: [] };
+const prog = { done: {}, best: {}, tot: {}, all: false, spent: 0, owned: [], vegs: [], weapons: [] };
 try {
   const raw = localStorage.getItem('pimlou-save-v1');
   if (raw) { const o = JSON.parse(raw); for (const k in prog) if (k in o) prog[k] = o[k]; }
@@ -8095,7 +8479,7 @@ try {
 } catch (e) {}
 const saveProg = () => { try { localStorage.setItem('pimlou-save-v1', JSON.stringify(prog)); } catch (e) {} };
 if (!localStorage.getItem('pimlou-save-v1')) saveProg();
-progReady = true; for (const i of [0, 1]) if (opts.chars[i].acc) { if (!accOK(opts.chars[i].acc)) opts.chars[i].acc = 0; setChar(i); }
+progReady = true; for (const i of [0, 1]) { const c = opts.chars[i]; if (!vegOK(c.veg)) c.veg = i ? 0 : 1; if (c.acc && !accOK(c.acc)) c.acc = 0; c.wpn = wpnOK(c.wpn) ? (c.wpn | 0) % WPNS.length : 0; if (c.acc || c.veg > 1 || c.wpn) setChar(i); }
 const unlocked = (i) => prog.all || i === 0 || LEVELS[i].tuto || LEVELS[i - 1].tuto || !!prog.done[LEVELS[i - 1].name];   // le tutoriel (0-0) est facultatif : il ne bloque pas le 1-1
 const lvlTag = (i) => LEVELS[i].tuto ? '0-0' : (LEVELS[i].world + 1) + '-' + LEVELS.slice(0, i + 1).filter(l => l.world === LEVELS[i].world && !l.tuto).length;
 /** À la victoire : note le niveau fini et le record de lucioles. Renvoie un petit texte de félicitations. */
@@ -8130,20 +8514,21 @@ $('optAll').onchange = (e) => { prog.all = e.target.checked; saveProg(); };
 let wipeArm = 0;
 $('bWipe').onclick = () => {
   if (performance.now() - wipeArm > 4000) { wipeArm = performance.now(); $('bWipe').textContent = 'Sûr ? Clique encore'; setTimeout(() => { $('bWipe').textContent = 'Effacer la progression'; }, 4000); return; }
-  prog.done = {}; prog.best = {}; prog.tot = {}; prog.spent = 0; prog.owned = []; opts.chars.forEach((c, i) => { if (c.acc) { c.acc = 0; setChar(i); } }); saveProg(); wipeArm = 0; $('bWipe').textContent = 'Progression effacée';
+  prog.done = {}; prog.best = {}; prog.tot = {}; prog.spent = 0; prog.owned = []; prog.vegs = []; prog.weapons = []; opts.chars.forEach((c, i) => { if (c.acc || c.veg > 1 || c.wpn) { c.acc = 0; c.wpn = 0; if (c.veg > 1) c.veg = i ? 0 : 1; setChar(i); } }); save(); saveProg(); wipeArm = 0; $('bWipe').textContent = 'Progression effacée';
   if (state === 'menu') { opts.level = prog.all ? opts.level : 0; save(); loadLevel(opts.level); refreshMenu(); }
 };
 
 function cycle(k, i, d) {
-  if (k === 'veg') { opts.chars[i].veg = (opts.chars[i].veg + d + VEGS.length) % VEGS.length; setChar(i); }
+  if (k === 'veg') { let a = opts.chars[i].veg; do a = (a + d + VEGS.length) % VEGS.length; while (!vegOK(a)); opts.chars[i].veg = a; setChar(i); }
   if (k === 'acc') { let a = opts.chars[i].acc; do a = (a + d + ACCS.length) % ACCS.length; while (!accOK(a)); opts.chars[i].acc = a; setChar(i); }
+  if (k === 'wpn') { let a = opts.chars[i].wpn | 0; do a = (a + d + WPNS.length) % WPNS.length; while (!wpnOK(a)); opts.chars[i].wpn = a; setChar(i); }
   if (k === 'lvl') { let n = opts.level; for (let j = 0; j < LEVELS.length; j++) { n = (n + d + LEVELS.length) % LEVELS.length; if (unlocked(n)) break; } opts.level = n; loadLevel(opts.level); }
   snd(700, 0.07, 'triangle', 0.05, 1.2); save(); refreshMenu();
 }
 $('menu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { audioOn(); cycle(b.dataset.k, +b.dataset.i || 0, +b.dataset.d); } });
 function refreshMenu() {
-  for (const i of [0, 1]) { $('veg' + i).textContent = VEGS[opts.chars[i].veg].name; $('acc' + i).textContent = ACCS[opts.chars[i].acc % ACCS.length]; }
-  if ($('flyTot')) $('flyTot').textContent = '✨ ' + wallet() + ' lucioles à dépenser · 🛍️ Boutique : ' + (prog.owned.length) + ' / ' + (ACCS.length - 1) + ' accessoires';
+  for (const i of [0, 1]) { $('veg' + i).textContent = VEGS[opts.chars[i].veg].name; $('acc' + i).textContent = ACCS[opts.chars[i].acc % ACCS.length]; $('wpn' + i).textContent = WPNS[(opts.chars[i].wpn | 0) % WPNS.length].split(' ')[0]; }   // nom court : « Bâton », « Épée »…
+  if ($('flyTot')) $('flyTot').textContent = '✨ ' + wallet() + ' lucioles à dépenser · 🛍️ Boutique : ' + (prog.owned.length + prog.vegs.length + prog.weapons.length) + ' / ' + (ACCS.length - 1 + VEG_PRICE.filter(Boolean).length + WPNS.length - 1) + ' articles';
   const lv = LEVELS[opts.level];
   $('lvlName').textContent = (prog.done[lv.name] ? '✓ ' : '') + (lv.tuto ? 'Tutoriel 0-0' : 'Niveau ' + lvlTag(opts.level)) + ' — ' + lv.name;
   $('lvlPow').innerHTML = (lv.tuto ? '<i>Tutoriel · toutes les touches, et un avant-goût des mondes qui vous attendent</i><br>' : `<i>Monde ${lv.world + 1} · ${WORLDS[lv.world]}</i><br>`) + L.powers.map((k, i) => `<b>${NAMES[i]}</b> : ${POWERS[k].icon} ${POWERS[k].name} — ${POWERS[k].desc}`).join('<br>');
@@ -8185,26 +8570,58 @@ $('bSet').onclick = $('bSet2').onclick = openSettings; $('bSetClose').onclick = 
 $('bHome').onclick = goMenu;
 $('bResume').onclick = closeSettings;
 /* --- boutique des lucioles --- */
-function renderShop() {
-  $('shopWallet').textContent = '✨ ' + wallet() + ' lucioles à dépenser (sur ' + flyTotal() + ' récoltées) — un accessoire acheté sert à Pim et à Lou.';
-  $('shopGrid').innerHTML = ACCS.map((n, k) => k === 0 ? '' : prog.owned.includes(k)
-    ? `<div class="sitem own"><div class="sic">${ACC_ICON[k]}</div><b>${n}</b><small>✓ À vous</small>${[0, 1].map(i => `<button data-wear="${k}" data-i="${i}" class="${opts.chars[i].acc === k ? 'on' : ''}">${opts.chars[i].acc === k ? 'Enlever à' : 'Mettre à'} ${NAMES[i]}</button>`).join('')}</div>`
-    : `<div class="sitem"><div class="sic">${ACC_ICON[k]}</div><b>${n}</b><small>${ACC_PRICE[k]} ✨</small><button data-buy="${k}" ${wallet() < ACC_PRICE[k] ? 'class="poor"' : ''}>${wallet() < ACC_PRICE[k] ? 'Essayer' : 'Acheter'}</button></div>`).join('');
+/* Vignettes : le vrai personnage, rendu une fois dans une petite image (petit pois pour les accessoires). */
+let thumbR = null, thumbS = null, thumbC = null; const thumbCache = {};
+function charThumb(veg, acc, wpn = 0) {
+  const key = veg + '|' + acc + (wpn ? '|' + wpn : ''); if (thumbCache[key]) return thumbCache[key];
+  if (!thumbR) {
+    thumbR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); thumbR.setPixelRatio(1); thumbR.setSize(156, 156, false);
+    thumbR.outputColorSpace = renderer.outputColorSpace; thumbR.toneMapping = renderer.toneMapping; thumbR.toneMappingExposure = renderer.toneMappingExposure;
+    thumbS = new THREE.Scene(); thumbS.add(new THREE.HemisphereLight(0xfff6ea, 0xa58fd0, 2.2)); const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(2, 4, 5); thumbS.add(d);
+    thumbC = new THREE.PerspectiveCamera(28, 1, 0.1, 60);
+  }
+  const c = makeChar(0, { veg, acc, wpn, prev: true }); scene.remove(c.root, c.blob); c.smile.rotation.z = Math.PI; c.root.position.set(0, 0, 0); c.root.rotation.y = 0.45; thumbS.add(c.root);
+  if (wpn) { c.arms[0].rotation.set(-0.9, 0, -0.55); c.arms[1].rotation.z = 0.5; c.W.rotation.set(wpn === 1 ? -0.35 : wpn === 3 ? 0.35 : -0.2, 0, 0.85); c.W.scale.setScalar(1.5); if (c.wsw) wpnHang(c, 0, 0, 1); }   // l'arme brandie devant soi, un peu grossie pour la vignette
+  c.root.updateMatrixWorld(true);
+  const box = new THREE.Box3(); c.root.traverse(m => { if (m.isMesh && m.visible && m.geometry) box.expandByObject(m); });
+  const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), h = Math.max(sz.y, sz.x * 1.1);
+  if (wpn) thumbC.position.set(ctr.x, ctr.y + h * 0.14, ctr.z + h * 1.95); else if (acc) { ctr.y += h * 0.12; thumbC.position.set(ctr.x, ctr.y + h * 0.16, ctr.z + h * 1.7); } else thumbC.position.set(ctr.x, ctr.y + h * 0.18, ctr.z + h * 2.25); thumbC.lookAt(ctr);   // accessoire : cadrage serré sur le haut
+  thumbR.render(thumbS, thumbC); const url = thumbR.domElement.toDataURL('image/png'); thumbS.remove(c.root);
+  c.root.traverse(m => { if (m.isMesh) m.geometry?.dispose(); });
+  return thumbCache[key] = url;
 }
-let shopPrev = -1;
-function shopPreview(k) { if (k === shopPrev) return; shopPrev = k; for (const i of [0, 1]) { const p = players[i]; scene.remove(p.char.root, p.char.blob); p.char = makeChar(i, k < 0 ? opts.chars[i] : { ...opts.chars[i], acc: k, prev: true }); } }
+const SHOP = { a: { names: ACCS, price: ACC_PRICE, owned: () => prog.owned, key: 'acc', th: (k) => [0, k] }, v: { names: VEGS.map(v => v.name), price: VEG_PRICE, owned: () => prog.vegs, key: 'veg', th: (k) => [k, 0] },
+  w: { names: WPNS, price: WPN_PRICE, owned: () => prog.weapons, key: 'wpn', th: (k) => [0, 0, k] } };
+const shopOwn = (t, k) => !SHOP[t].price[k] || SHOP[t].owned().includes(k);
+function shopItem(t, k) {
+  const S = SHOP[t], n = S.names[k], pr = S.price[k], img = `<img class="sic" data-th="${S.th(k).join('|')}" alt="">`;
+  if (shopOwn(t, k)) return `<div class="sitem own">${img}<b>${n}</b><small>${pr ? '✓ À vous' : '✓ Offert'}</small>${[0, 1].map(i => { const on = (opts.chars[i][S.key] | 0) === k;
+    return `<button data-wear="${t}${k}" data-i="${i}" class="${on ? 'on' : ''}">${t === 'v' ? (on ? '✓ ' + NAMES[i] : NAMES[i] + ' en ' + n.toLowerCase()) : (on ? 'Enlever à' : 'Mettre à') + ' ' + NAMES[i]}</button>`; }).join('')}</div>`;
+  const poor = wallet() < pr; return `<div class="sitem">${img}<b>${n}</b><small>${pr} ✨</small><button data-buy="${t}${k}" ${poor ? 'class="poor"' : ''}>${poor ? 'Essayer' : 'Acheter'}</button></div>`;
+}
+let thumbQ = 0;
+function renderShop() {
+  $('shopWallet').textContent = '✨ ' + wallet() + ' lucioles à dépenser (sur ' + flyTotal() + ' récoltées) — tout ce qui est acheté sert à Pim et à Lou.';
+  $('shopGrid').innerHTML = '<h2>🥕 Légumes</h2>' + VEGS.map((_, k) => shopItem('v', k)).join('') + '<h2>🎩 Accessoires</h2>' + ACCS.map((_, k) => k ? shopItem('a', k) : '').join('') + '<h2>⚔️ Armes jouets</h2>' + WPNS.map((_, k) => k ? shopItem('w', k) : '').join('');
+  const imgs = [...$('shopGrid').querySelectorAll('img[data-th]')], q = ++thumbQ;
+  const step = () => { if (q !== thumbQ) return; const im = imgs.shift(); if (!im) return; im.src = charThumb(...im.dataset.th.split('|').map(Number)); requestAnimationFrame(step); };
+  imgs.filter(im => thumbCache[im.dataset.th]).forEach(im => { im.src = thumbCache[im.dataset.th]; }); requestAnimationFrame(step);
+}
+let shopPrev = '';
+function shopPreview(id) { if (id === shopPrev) return; shopPrev = id; const t = id[0], k = +id.slice(1);
+  for (const i of [0, 1]) { const p = players[i]; scene.remove(p.char.root, p.char.blob); p.char = makeChar(i, id ? { ...opts.chars[i], [SHOP[t].key]: k, prev: true } : opts.chars[i]); } }
 function openShop() { audioOn(); renderShop(); $('shop').style.display = 'flex'; uiFocus?.classList.remove('padfocus'); uiFocus = null; }
-function closeShop() { $('shop').style.display = 'none'; shopPreview(-1); refreshMenu(); }
+function closeShop() { $('shop').style.display = 'none'; shopPreview(''); refreshMenu(); }
 $('bShop').onclick = openShop; $('bShopClose').onclick = closeShop;
-$('shopGrid').addEventListener('mouseover', e => { const b = e.target.closest('[data-buy]'); shopPreview(b ? +b.dataset.buy : -1); });
+$('shopGrid').addEventListener('mouseover', e => { const b = e.target.closest('[data-buy]'); shopPreview(b ? b.dataset.buy : ''); });
 $('shopGrid').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const foc = b.dataset.buy ?? b.dataset.wear;
-  if (b.dataset.buy) { const k = +b.dataset.buy;
-    if (wallet() < ACC_PRICE[k]) { shopPreview(k); snd(300, 0.12, 'triangle', 0.05, 0.8); $('shopWallet').textContent = '✨ ' + wallet() + ' lucioles : il en faut ' + ACC_PRICE[k] + ' pour « ' + ACCS[k] + ' ». Encore ' + (ACC_PRICE[k] - wallet()) + ' à trouver dans les niveaux !'; return; }
-    prog.spent += ACC_PRICE[k]; prog.owned.push(k); saveProg(); shopPrev = -1; opts.chars[0].acc = k; save(); shopPreview(-1); setChar(0);
+  const b = e.target.closest('button'); if (!b) return; const foc = b.dataset.buy ?? b.dataset.wear, t = foc[0], k = +foc.slice(1), S = SHOP[t];
+  if (b.dataset.buy) {
+    if (wallet() < S.price[k]) { shopPreview(foc); snd(300, 0.12, 'triangle', 0.05, 0.8); $('shopWallet').textContent = '✨ ' + wallet() + ' lucioles : il en faut ' + S.price[k] + ' pour « ' + S.names[k] + ' ». Encore ' + (S.price[k] - wallet()) + ' à trouver dans les niveaux !'; return; }
+    prog.spent += S.price[k]; S.owned().push(k); saveProg(); shopPrev = '?'; opts.chars[0][S.key] = k; save(); shopPreview(''); setChar(0);
     [523, 659, 784, 1047].forEach((f, j) => setTimeout(() => snd(f, 0.16, 'sine', 0.06), j * 80)); }
-  else if (b.dataset.wear) { const k = +b.dataset.wear, i = +b.dataset.i; opts.chars[i].acc = opts.chars[i].acc === k ? 0 : k; save(); shopPrev = -1; shopPreview(-1); setChar(i); snd(700, 0.07, 'triangle', 0.05, 1.2); }
-  renderShop(); const nb = $('shopGrid').querySelector(`[data-buy="${foc}"], [data-wear="${foc}"]`); if (uiFocus && nb) uiSet(nb);
+  else { const i = +b.dataset.i; if (t === 'v') opts.chars[i].veg = k; else opts.chars[i][S.key] = (opts.chars[i][S.key] | 0) === k ? 0 : k; save(); shopPrev = '?'; shopPreview(''); setChar(i); snd(700, 0.07, 'triangle', 0.05, 1.2); }   // '?' : force la fin de l'aperçu pour les DEUX héros
+  renderShop(); const nb = $('shopGrid').querySelector(`[data-buy="${foc}"][data-i], [data-buy="${foc}"], [data-wear="${foc}"][data-i="${b.dataset.i ?? 0}"]`); if (uiFocus && nb) uiSet(nb);
 });
 $('bRestart').onclick = () => { closeSettings(); opts.level = curLevel; play(mode); };
 $('bPMap').onclick = () => { closeSettings(); goMenu(); openMap(); };
@@ -8502,7 +8919,8 @@ function updatePlayer(p, inp, dt) {
   usePower(p, inp, powP, dt);
   // tourbillon : une pirouette qui tape tout autour
   p.atkCd -= dt; p.inv -= dt;
-  if (hitP && p.atkCd <= 0 && p.bubble <= 0) { p.atkT = 0.34; p.atkCd = 0.7; p.atkHit = false; snd(700, 0.16, 'triangle', 0.05, 0.45); ring(p.pos.x, p.pos.y + 0.7, p.pos.z, lite(p.char.color, 0.5), 2.7, 0.3); puff(p.pos.x, p.pos.y + 0.8, p.pos.z, [0xffffff, p.char.color], 8, 5, 0.6, 0.3, 1.1, 0); }
+  if (hitP && p.atkCd <= 0 && p.bubble <= 0) { p.atkT = 0.34; p.atkCd = 0.7; p.atkHit = false; const w = wpnOn(p);
+    if (w) wpnStart(p, w); else { snd(700, 0.16, 'triangle', 0.05, 0.45); ring(p.pos.x, p.pos.y + 0.7, p.pos.z, lite(p.char.color, 0.5), 2.7, 0.3); puff(p.pos.x, p.pos.y + 0.8, p.pos.z, [0xffffff, p.char.color], 8, 5, 0.6, 0.3, 1.1, 0); } }
   if (p.atkT > 0) { p.atkT -= dt; if (!p.atkHit && p.atkT < 0.27) { p.atkHit = true; strike(p); } }
   const inBub = p.bubble > 0;
   if (inBub) { p.bubble -= dt; if (jumpP || p.bubble <= 0) { p.bubble = 0; p.airJumps = 0; p.airDash = false; p.vel.y = 0; snd(900, 0.1, 'sine', 0.06, 0.4); puff(p.pos.x, p.pos.y + 0.8, p.pos.z, RAINBOW, 26, 6, 2, 0.5, 1.2); ring(p.pos.x, p.pos.y + 0.8, p.pos.z, 0xffffff, 4, 0.4); ring(p.pos.x, p.pos.y + 0.8, p.pos.z, 0xbfeaff, 2.5, 0.3); } }
@@ -8562,13 +8980,13 @@ function updatePlayer(p, inp, dt) {
     else {
       if (!was && p.vel.y < -6) { p.sqV = -4.5; puff(p.pos.x, p.pos.y + 0.1, p.pos.z, 0xffffff, 6, 2.5, 0.6, 0.35); snd(180, 0.08, 'sine', 0.05, 0.6); }
       p.grounded = true; p.ground = g; p.vel.y = 0;
-      if (g.cp) { p.spawn.set(g.x + (p.id ? 1.3 : -1.3), g.top, g.z + g.r * 0.45); if (p.cpRef !== g) { if (p.cpRef && p.hp < 3 && Math.hypot(g.x - p.cpRef.x, g.z - p.cpRef.z) > 10) { p.hp = 3; puff(p.pos.x, p.pos.y + 1.4, p.pos.z, [0xff5c7a, 0xffffff], 10, 2.5, 3, 0.7, 1.2); snd(660, 0.18, 'sine', 0.06, 1.4); } p.cpRef = g; } }
+      if (g.cp) { p.spawn.set(g.x + (p.id ? 1.3 : -1.3), g.top, g.z + g.r * 0.45); if (p.cpRef !== g) { if (p.cpRef && p.hp < 3 && Math.hypot(g.x - p.cpRef.x, g.z - p.cpRef.z) > 10) { p.hp = 3; puff(p.pos.x, p.pos.y + 1.4, p.pos.z, [0xff5c7a, 0xffffff], 10, 2.5, 3, 0.7, 1.2); snd(660, 0.18, 'sine', 0.06, 1.4); } p.cpRef = g; } if (L.cpG !== g && !L.wipe) { L.cpG = g; L.cpS = cpSnap(g); } }
     }
   }
-  if (L.lava && p.pos.y < L.waterY - 0.25) { puff(p.pos.x, L.waterY + 0.3, p.pos.z, [0xffd24a, 0xff7a1c, 0xffffff], 24, 6, 8, 0.8, 1.4, 14); ring(p.pos.x, L.waterY + 0.08, p.pos.z, 0xffd24a, 4, 0.7); boom(0.14, 0.45, 800); snd(160, 0.3, 'sawtooth', 0.05, 0.4); shake(0.2); respawn(p, true); damage(p); }
-  else if (L.waterY != null && p.pos.y < L.waterY - 0.25) { puff(p.pos.x, L.waterY + 0.2, p.pos.z, [0xffffff, 0xbfeaff, 0x8fdcff], 22, 5, 6, 0.8, 1.4, 14); ring(p.pos.x, L.waterY + 0.06, p.pos.z, 0xffffff, 4, 0.7); snd(240, 0.35, 'sine', 0.08, 0.4); respawn(p, true); }
-  else if (p.pos.y < p.spawn.y - 19) respawn(p);
-  else if (p.vel.y < -15 && !p.gliding && p.bubble <= 0 && !p.pull && p.pos.y < p.spawn.y - 5 && !L.colliders.some(c => c.top < p.pos.y + 0.5 && c.top > p.pos.y - 40 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.r + 1.5)) respawn(p);   // chute dans le vide : retour plus rapide
+  if (L.lava && p.pos.y < L.waterY - 0.25) { puff(p.pos.x, L.waterY + 0.3, p.pos.z, [0xffd24a, 0xff7a1c, 0xffffff], 24, 6, 8, 0.8, 1.4, 14); ring(p.pos.x, L.waterY + 0.08, p.pos.z, 0xffd24a, 4, 0.7); boom(0.14, 0.45, 800); snd(160, 0.3, 'sawtooth', 0.05, 0.4); shake(0.2); fallOut(p, true); }
+  else if (L.waterY != null && p.pos.y < L.waterY - 0.25) { puff(p.pos.x, L.waterY + 0.2, p.pos.z, [0xffffff, 0xbfeaff, 0x8fdcff], 22, 5, 6, 0.8, 1.4, 14); ring(p.pos.x, L.waterY + 0.06, p.pos.z, 0xffffff, 4, 0.7); snd(240, 0.35, 'sine', 0.08, 0.4); fallOut(p, true); }
+  else if (p.pos.y < p.spawn.y - 19) fallOut(p);
+  else if (p.vel.y < -15 && !p.gliding && p.bubble <= 0 && !p.pull && p.pos.y < p.spawn.y - 5 && !L.colliders.some(c => c.top < p.pos.y + 0.5 && c.top > p.pos.y - 40 && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < c.r + 1.5)) fallOut(p);   // chute dans le vide : retour plus rapide
 }
 
 const _cv = new THREE.Vector3(), _cw = new THREE.Vector3();
@@ -8610,14 +9028,16 @@ function updateChar(p, dt) {
   const sway = p.down === 1 ? Math.sin(time * 2.5) * 0.25 : p.gliding ? Math.sin(time * 2.4) * 0.1 : run ? Math.sin(p.phase) * 0.06 : p.bubble > 0 ? Math.sin(time * 3) * 0.2 : 0;
   rig.rotation.z = an.bank + sway + (emo === 2 ? Math.sin(eT * 5.82) * 0.2 : emo === 1 ? (p.id ? 0.1 : -0.1) : 0);
   // ── vrilles : tourbillon de frappe, pirouette du double saut, danse de victoire ──
-  let spin = 0;
-  if (p.atkT > 0) spin = smooth(clamp(1 - p.atkT / 0.34, 0, 1)) * Math.PI * 2;
+  let spin = 0; const wa = wpnOn(p), wT = wa && p.atkT > 0 ? clamp(1 - p.atkT / 0.34, 0, 1) : -1;   // wT ≥ 0 : coup d'arme jouet en cours
+  if (wT >= 0) spin = wpnSpin(wa, wT);
+  else if (p.atkT > 0) spin = smooth(clamp(1 - p.atkT / 0.34, 0, 1)) * Math.PI * 2;
   else if (an.spinT > 0) { an.spinT -= dt; const k = 1 - Math.max(0, an.spinT) / 0.42; spin = (1 - (1 - k) ** 3) * Math.PI * 2; }
   if (emo === 4) spin = smooth(clamp(eT / 0.8, 0, 1)) * Math.PI * 4; else if (emo === 2) spin = Math.sin(eT * 5.82) * 0.55 + (eT % 2.16 > 1.62 ? smooth((eT % 2.16 - 1.62) / 0.54) * Math.PI * 2 : 0);
   rig.rotation.y = spin + (win ? Math.sin(time * 3 + p.id) * 0.3 : 0);
   // ── rebond du corps ──
   p.phase += sp * dt * 1.7;
   rig.position.y = emo === 2 ? Math.abs(Math.sin(eT * 11.64)) * 0.2 : emo === 3 ? Math.abs(Math.sin(eT * 8)) * 0.07 : emo === 4 ? Math.sin(clamp(eT / 0.8, 0, 1) * Math.PI) * 0.95 : run ? Math.abs(Math.sin(p.phase)) * 0.09 : win && p.grounded ? Math.abs(Math.sin(time * 6 + p.id * 1.3)) * 0.4 : 0;
+  if (wT >= 0) { rig.position.y += wpnHop(wa, wT); if (playing) wpnFx(p, c, wa, wT, spin); }
   // ── pieds : pas qui roulent, traces au sol, pieds repliés en l'air ──
   c.feet.forEach((f, i) => {
     const ph = p.phase + i * Math.PI, sn = Math.sin(ph), k = ek(18); let y = 0.1, z = 0.04, rx = 0;
@@ -8640,13 +9060,14 @@ function updateChar(p, dt) {
   if (!idle && an.gest) an.gest = 0;
   // ── bras ──
   c.arms.forEach((a, i) => {
-    const s = a.userData.s, k = ek(16); let tz, tx = 0;
+    const s = a.userData.s; let k = ek(16), tz, tx = 0;
     if (p.down === 1) { tz = s * (2.4 + Math.sin(time * 10 + i * 2) * 0.35); }
     else if (carry) { tz = s * 2.75; tx = -0.25 + Math.sin(time * 9) * 0.04; }
     else if (emo === 1) { if (i === (p.id ? 0 : 1)) { tz = s * 2.75; tx = Math.sin(eT * 15) * 0.42; } else tz = s * 0.3; }
     else if (emo === 2) { tz = s * (1.75 + Math.sin(eT * 11.64 + i * Math.PI) * 0.95); tx = Math.sin(eT * 5.82 + i) * 0.35; }
     else if (emo === 3) { tz = s * (0.55 - Math.max(0, Math.sin(eT * 16)) * 0.7); tx = -1.3; }
     else if (emo === 4) { tz = s * 2.8; }
+    else if (wT >= 0) { [tx, tz] = wpnArm(wa, wT, i); k = 1; }
     else if (p.atkT > 0) { tz = s * 1.55; tx = 0.2; }
     else if (p.casting) { tz = s * 0.5; tx = -1.55 + Math.sin(time * 16 + i) * 0.15; }
     else if (p.gliding) { tz = s * 2.8 + Math.sin(time * 2.4) * 0.08; }
@@ -8660,6 +9081,7 @@ function updateChar(p, dt) {
     else { tz = s * (0.28 + breath * 2); if (an.gest === 1 && i === (p.id ? 0 : 1)) { tz = s * 2.7; tx = Math.sin(time * 14) * 0.35; } }
     a.rotation.z += (tz - a.rotation.z) * k; a.rotation.x += (tx - a.rotation.x) * k;
   });
+  if (c.W) wpnUpdate(p, c, wa, wT, ek);
   // ── regard : vers l'ami, une luciole proche, la cible du pouvoir, ou la caméra du menu ──
   let lx = null, lz = null, ly = p.pos.y + 1;
   if (!playing) { if (Math.sin(time * 0.45 + p.id) > 0.55) { lx = o.pos.x; lz = o.pos.z; } else { lx = menuCam.position.x; lz = menuCam.position.z; ly = menuCam.position.y; } }
@@ -8711,8 +9133,9 @@ function updateChar(p, dt) {
   an.paraV += (-160 * (an.paraS - (p.gliding ? 1 : 0.01)) - 13 * an.paraV) * dt; an.paraS = Math.max(0.01, an.paraS + an.paraV * dt);
   c.para.scale.set(an.paraS, an.paraS * (1 + Math.sin(time * 9) * 0.05 * flut), an.paraS); c.para.visible = an.paraS > 0.03; c.para.rotation.y += dt * 1.4; c.para.rotation.x = Math.sin(time * 2.4) * 0.08; c.para.rotation.z = -an.bank * 0.5;
   // ── arc lumineux du tourbillon ──
-  c.sw.visible = p.atkT > 0; if (p.atkT > 0) { const k = clamp(1 - p.atkT / 0.34, 0, 1); c.sw.rotation.y = spin; c.sw.material.opacity = Math.sin(k * Math.PI) * 0.95; c.sw.scale.setScalar(0.85 + k * 0.35);
-    if (playing && Math.random() < 0.7) { const a = p.rot + spin; fxSpark(p.pos.x + Math.sin(a) * 1.3, p.pos.y + 0.62, p.pos.z + Math.cos(a) * 1.3, Math.cos(a) * 3, 0.5, -Math.sin(a) * 3, Math.random() < 0.5 ? 0xffffff : lite(c.team, 0.4), 0.32, 0.3, 2, 0, 3); } }
+  c.sw.visible = p.atkT > 0 && (wT < 0 || wa === 1 || (wa === 2 && wT < 0.55)); if (c.sw.visible) { const k = clamp(1 - p.atkT / 0.34, 0, 1); c.sw.rotation.y = spin; c.sw.material.opacity = Math.sin(k * Math.PI) * 0.95; c.sw.scale.setScalar(0.85 + k * 0.35);
+    if (wa === 2 && wT >= 0) { c.sw.rotation.y = spin - lerp(2.0, -1.0, 1 - (1 - wT / 0.5) ** 2); c.sw.material.opacity = Math.sin(wT / 0.55 * Math.PI) * 0.8; }   // traînée de la lame
+    if (wT < 0 && playing && Math.random() < 0.7) { const a = p.rot + spin; fxSpark(p.pos.x + Math.sin(a) * 1.3, p.pos.y + 0.62, p.pos.z + Math.cos(a) * 1.3, Math.cos(a) * 3, 0.5, -Math.sin(a) * 3, Math.random() < 0.5 ? 0xffffff : lite(c.team, 0.4), 0.32, 0.3, 2, 0, 3); } }
   // ── bulle ──
   c.bub.visible = p.bubble > 0 || p.down === 1;
   if (p.down === 1) c.bub.scale.setScalar(1.05 + Math.sin(time * (p.downT < 2 ? 24 : 6)) * 0.06);
@@ -8818,10 +9241,10 @@ function updateHud() {
   const gOpen = !L.done && L.goal && time - L.goal.seen < 0.4 && L.goal.near < 13; if (gOpen) h = L.goal.n ? '🏁 Encore un ! Rejoignez tous les deux le cercle de lumière (' + L.goal.n + ' / ' + players.length + ')' : '🏁 L\'arrivée est ouverte : rejoignez tous les deux le cercle de lumière !';
   if (L.done) h = 'Bravo à vous deux ! ✨';
   const show = held || L.tipT > 0 || gOpen || (L.done && !L.winShown); if (show !== hintOn) { hintOn = show; $('hint').style.display = show ? 'block' : 'none'; }
-  if (h !== lastHint) { $('hint').textContent = h; $('hint').classList.toggle('long', h.length > 150); lastHint = h; }
+  if (h !== lastHint) { lastHint = h; const t = noEmoji(h); $('hint').textContent = t; $('hint').classList.toggle('long', t.length > 150); }
   const c = '✨ ' + L.collected + ' / ' + L.fireflies.length; if (c !== lastCount) { const el = $('count'); el.textContent = c; if (lastCount) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } lastCount = c; }
   players.forEach((p, i) => {
-    const hp = Math.max(0, Math.min(3, p.hp)), prev = prevHpN[i], t = p.down === 1 ? '🫧 À l\'aide ! ' + Math.max(1, Math.ceil(p.downT)) : p.down === 2 ? '⏳ retour dans ' + Math.max(1, Math.ceil(p.downT)) : 'h' + hp + (prev !== null && prev !== hp ? (hp < prev ? 'L' : 'G') + prev : '');
+    const hp = Math.max(0, Math.min(3, p.hp)), prev = prevHpN[i], t = p.down === 1 ? 'À l\'aide ! ' + Math.max(1, Math.ceil(p.downT)) : p.down === 2 ? 'Retour dans ' + Math.max(1, Math.ceil(p.downT)) : 'h' + hp + (prev !== null && prev !== hp ? (hp < prev ? 'L' : 'G') + prev : '');
     if (t === lastHp[i]) return; lastHp[i] = t; const el = $('hp' + i);
     if (p.down) { el.innerHTML = '<span class="pill"></span>'; el.firstChild.textContent = t; return; }
     let s = ''; for (let k = 0; k < 3; k++) s += `<span class="h${k < hp ? '' : ' off'}${prev !== null && hp < prev && k >= hp && k < prev ? ' lose' : ''}${prev !== null && hp > prev && k >= prev && k < hp ? ' gain' : ''}">♥</span>`;
@@ -8884,7 +9307,7 @@ function frame(now) {
   RAF(frame);
 }
 RAF(frame);
-window.__game = { players, TUNE, L, opts, play, goMenu, loadLevel, renderer, hurt, damage, shake, prog, get shakeAmp() { return shakeAmp; }, get state() { return state; }, get active() { return active; } };
+window.__game = { players, TUNE, L, opts, play, goMenu, loadLevel, renderer, hurt, damage, cpSnap, cpRestore, startWipe, lavaFlow, shake, prog, get shakeAmp() { return shakeAmp; }, get state() { return state; }, get active() { return active; } };
 
 /* ═══ TEST AUTOMATIQUE ═══
    index.html?test=N  (N = index du niveau dans LEVELS, 0 = 1-1) rejoue L.solution, posée par le niveau :
