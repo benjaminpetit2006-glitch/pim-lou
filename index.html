@@ -3168,6 +3168,1944 @@ function m1_whale(x, y, z, s, col = 0xfff4fb, path = 30, sp = 0.05, ph = 0) {
 /* ============================================================
    NIVEAU 1 — Les Îles Suspendues  (pouvoirs : Bulle / Liane)
    ============================================================ */
+/* ── NIVEAU 1-4 : début ── */
+/* ============================================================
+   NIVEAU 1-4 — Le Pont de l'Arc-en-Ciel  (monde 1 : Les Jardins du Ciel · pouvoirs : Arrosoir / Rayon de soleil)
+   Mécanique propre au niveau : les COULEURS. Sept bandes forment un grand arc-en-ciel au loin ; chaque énigme rend une couleur
+   (rouge, orange, jaune, vert), puis le Roi Nuage Grognon se calme en trois phases (bleu, indigo, violet).
+   Briques locales préfixées g14_ ; l'état vit dans L.g14.
+   ============================================================ */
+const g14_COLS = [0xff5a6a, 0xff9a3c, 0xffd93a, 0x5fd67a, 0x4aa8ff, 0x6a5cf0, 0xb06cf0];
+
+/** Grand arc de sept bandes (au loin). arc.set(i, k) : k 0..1 = de pâle à pleine couleur. */
+function g14_arc(cx, cy, cz) {
+  const mats = [], pale = new THREE.Color(0xe4ecf8), full = g14_COLS.map(c => new THREE.Color(c));
+  for (let i = 0; i < 7; i++) {
+    const ro = 44 - i * 2.4, m = basic(0xe4ecf8, { transparent: true, opacity: 0.32, fog: false, side: THREE.DoubleSide, depthWrite: false });
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(ro - 2.4, ro, 56, 1, 0, Math.PI), m); mesh.position.set(cx, cy, cz); world.add(mesh); mats.push(m);
+  }
+  return { set(i, k) { mats[i].color.copy(pale).lerp(full[i], k); mats[i].opacity = 0.32 + 0.63 * k; } };
+}
+
+/** Passerelle colorée posée sur un trou : s'étend vers −z. b.set(k 0..1) ; les colliders n'existent qu'une fois la bande complète. */
+function g14_bridge(x, y, z0, len, color, w = 3.8) {
+  const g = new THREE.Group(); g.position.set(x, y, z0); world.add(g);
+  M(new THREE.BoxGeometry(w, 0.3, len).translate(0, -0.15, -len / 2), toonOwn(color, { emissive: color, emissiveIntensity: 0.35 }), 0, 0, 0, g, 0.03);
+  for (const sx of [-1, 1]) M(new THREE.BoxGeometry(0.24, 0.12, len).translate(0, 0.04, -len / 2), 0xffffff, sx * (w / 2 - 0.12), 0, 0, g, 0, false);
+  const cols = []; for (let z = z0 - 2; z > z0 - len + 1; z -= 4) cols.push(addCol(x, -999, z, 2.2, 0.5)); cols.push(addCol(x, -999, z0 - len + 0.8, 2.2, 0.5));
+  const b = { k: 0, on: false };
+  b.set = (k) => { b.k = k; g.scale.z = Math.max(0.001, k); g.visible = k > 0.01; const on = k > 0.98; if (on !== b.on) { b.on = on; cols.forEach(c => moveCol(c, x, on ? y : -999, c.z)); } };
+  b.set(0); return b;
+}
+
+/** Plate-forme-pissenlit (apparaît / disparaît) : p.set(k 0..1) */
+function g14_dande(x, y, z, r = 2.0) {
+  const g = new THREE.Group(); world.add(g); g.position.set(x, y, z);
+  M(sphere(1, 14, 10), 0xffffff, 0, -0.3, 0, g, 0.05).scale.set(r, 0.5, r);
+  for (let k = 0; k < 12; k++) { const a = k * 2.4, d = 0.3 + (k % 4) * 0.35; M(sphere(0.2, 6, 5), k % 3 ? 0xfff6d0 : 0xffe08a, Math.cos(a) * d * r * 0.6, 0.12, Math.sin(a) * d * r * 0.6, g, 0, false); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; M(sphere(0.35, 8, 6), 0xf6f6ff, Math.cos(a) * r * 0.85, -0.35, Math.sin(a) * r * 0.85, g, 0.04); }
+  const col = addCol(x, -999, z, r * 0.92, 0.5), p = { g, col, x, y, z, k: 0, on: false };
+  p.set = (k, quiet) => {
+    p.k = k; const s = Math.max(0.01, k); g.scale.set(s, s, s); g.visible = k > 0.02; const on = k > 0.85; moveCol(col, x, on ? y : -999, z);
+    if (on && !p.on && !quiet) { fxSparkle(x, y + 0.4, z, [0xffffff, 0xfff09a], 10, 3, 0.8, 1.1); snd(700 + (z % 5) * 40, 0.12, 'sine', 0.04, 1.3); }
+    p.on = on;
+  };
+  p.set(0, true); return p;
+}
+
+/** Couloir de bourrasque (bande au sol + traînées). ln.show(x, w, mode) mode : 0 caché, 1 annonce, 2 souffle. */
+function g14_lane(z0, z1) {
+  const g = new THREE.Group(); world.add(g); g.visible = false;
+  const len = z0 - z1, pm = basic(0xffffff, { transparent: true, opacity: 0, depthWrite: false, fog: false });
+  const pl = M(new THREE.PlaneGeometry(1, len).rotateX(-Math.PI / 2), pm, 0, 6.5, (z0 + z1) / 2, g, 0, false);
+  const sm = basic(0xffffff, { transparent: true, opacity: 0.8, fog: false }), st = [];
+  for (let k = 0; k < 5; k++) st.push(M(new THREE.BoxGeometry(0.1, 0.1, 2.6), sm, 0, 7, z0, g, 0, false));
+  const ln = { g, x: 0, w: 4.6, mode: 0 };
+  ln.show = (x, w, mode) => { ln.x = x; ln.w = w; ln.mode = mode; g.visible = mode > 0; g.position.x = x; pl.scale.x = w; };
+  ln.tick = (t) => {
+    if (!ln.mode) return;
+    pm.opacity = ln.mode === 1 ? 0.14 + (Math.sin(t * 14) > 0 ? 0.2 : 0.02) : 0.22; pm.color.setHex(ln.mode === 1 ? 0xfff2a8 : 0xdff3ff);
+    st.forEach((s, k) => { s.visible = ln.mode === 2; s.position.x = (k - 2) * ln.w / 5.5; s.position.y = 6.9 + (k % 3) * 0.7; s.position.z = z0 - ((t * 16 + k * 6.8) % len) * 1; });
+  };
+  return ln;
+}
+
+/** Le Roi Nuage Grognon : gros nuage au visage expressif (jamais détruit). */
+function g14_roi(x, y, z) {
+  const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+  const body = m1_bk(() => {
+    for (const [bx, by, bz, r, sy] of [[0, 0, 0, 4.4, 0.9], [-4, -0.7, 0.2, 3.1, 0.85], [4, -0.7, 0.2, 3.1, 0.85], [-2.2, 3.1, -0.2, 2.9, 0.85], [2.4, 3, 0, 3.0, 0.85], [0, 3.8, 0.3, 2.6, 0.85],
+      [-2.8, -2.8, 0.6, 2.2, 0.7], [2.9, -2.8, 0.6, 2.2, 0.7], [0, -3.1, 0.2, 2.5, 0.7], [-6.4, -1.4, 0, 1.9, 0.8], [6.4, -1.4, 0, 1.9, 0.8]])
+      M(sphere(r, 16, 12), 0xf4f7ff, bx, by, bz, world, 0.04).scale.y = sy;
+  }); g.add(body); body.position.set(0, 0, 0);
+  const face = new THREE.Group(); g.add(face);
+  const dark = 0x3a2a55;
+  const eyes = [], pups = [], brows = [], cheeks = [];
+  for (const s of [-1, 1]) {
+    M(sphere(0.85, 14, 10), 0xffffff, s * 1.55, 0.9, 4.0, face, 0, false).scale.z = 0.6;
+    pups.push(M(sphere(0.4, 10, 8), dark, s * 1.55, 0.85, 4.45, face, 0, false));
+    brows.push(M(new THREE.BoxGeometry(1.5, 0.28, 0.25), dark, s * 1.6, 2.05, 4.25, face, 0, false));
+    cheeks.push(M(sphere(0.85, 12, 9), 0xffa0bd, s * 2.7, -0.7, 3.5, face, 0, false));
+  }
+  const frown = M(new THREE.TorusGeometry(0.75, 0.15, 6, 16, Math.PI), dark, 0, -1.2, 4.35, face, 0, false);
+  const smile = M(new THREE.TorusGeometry(0.85, 0.15, 6, 16, Math.PI), dark, 0, -0.5, 4.35, face, 0, false); smile.rotation.z = Math.PI; smile.visible = false;
+  const mouthO = M(sphere(0.8, 12, 9), dark, 0, -1.1, 4.1, face, 0, false); mouthO.scale.set(1, 1, 0.5); mouthO.visible = false;
+  const crown = new THREE.Group(); crown.position.set(0, 6.2, 0.6); g.add(crown); crown.scale.setScalar(0.001);
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; M(sphere(0.8, 10, 8), g14_COLS[k], Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0, crown, 0, false).scale.z = 0.5; }
+  M(sphere(0.8, 10, 8), 0xffe97a, 0, 0, 0.1, crown, 0, false);
+  return { g, pups, brows, cheeks, frown, smile, mouthO, crown, face };
+}
+
+function buildLevel1d() {
+  setSky(0x4a9cf0, 0xbfe3ff, 0xfff1d6, 0xb4c0ee, 0xfff0c8, 2.6, 0xf2f6ff);
+  L.powers = ['eau', 'soleil']; L.winPos = [0, 6.4, -300];
+  const G = (L.g14 = {}), Y = 6.4, AZ = -302, BZ = -327;
+  const fanfare = (x, y, z) => { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 120)); puff(x, y + 1.5, z, [0xff9fcf, 0xffe97a, 0x9be8a8, 0x8fcfff], 30, 5, 4, 1, 1.5); };
+  const scat = (x, y, z, r, n, avoid) => scatter(x, y, z, r, n, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy', 'rock_a'], avoid);
+
+  // ───────── l'arc-en-ciel lointain
+  const arc = g14_arc(0, -4, -352), bk = [0, 0, 0, 0, 0, 0, 0];
+  const setBand = (i, k) => { bk[i] = k; arc.set(i, k); };
+  const lightBand = (i, x, y, z) => { setBand(i, 1); snd(330 * Math.pow(2, i / 7), 0.5, 'sine', 0.07, 1.5); setTimeout(() => snd(660 * Math.pow(2, i / 7), 0.4, 'triangle', 0.05, 1.2), 150); fxSparkle(x, y + 1.2, z, [g14_COLS[i], 0xffffff], 22, 5, 1.2, 1.4); ring(x, y + 0.2, z, g14_COLS[i], 6, 0.8); };
+
+  // ───────── Zone 0 : départ
+  island(0, 0, 0, 9, { cp: true });
+  tree(-6.2, 0, -2, 1.1, undefined, 'tree_round'); prop('mushroom_house', 6.2, 0, -3, { rot: -0.7, solid: [1.6, 3.7] });
+  prop('mushroom_cluster', -7.4, 0, 1.4, { s: 0.9, rot: 1.2 }); prop('bush_flower_a', 7.6, 0, 1.2, { s: 0.75, rot: 2, tint: { C: 0xffa8d0 } });
+  prop('signpost', -3.6, 0, -6.6, { rot: 0.3 }); prop('snail', 5.3, 0, 2.6, { s: 0.8, rot: 2.3 });
+  scat(0, 0, 0, 9, 8, [[6.2, -3, 2.5], [-6.2, -2, 1.7], [-3.6, -6.6, 1]]);
+  m1_bk(() => { pond(0, 0, 0, 9, 0.85); }); lantern(-2.4, 0, -8); lantern(2.4, 0, -8.2, COL.pink);
+  island(4, 0, -15, 3.6); island(-3, 0, -25, 3.8); prop('tulip', 5.3, 0, -15.4, { s: 0.8 }); prop('fern', -4.6, 0, -26, { s: 0.6 });
+  ronchon(-3, 0, -25, 'p', 0, 3);
+
+  // ───────── Zone 1 (rouge) : deux dalles, une pour chaque héros
+  island(0, 0, -36, 8, { cp: true });
+  const slP = slab(-3.6, 0, -39.5, 0), slL = slab(3.6, 0, -39.5, 1);
+  prop('signpost', 0, 0, -32, { rot: 3 }); tree(-6.4, 0, -34, 1.0, [0xffa8d0, 0xffc2a0, 0xd9b3ff], 'tree_round'); prop('mushroom_cluster', 6.6, 0, -33, { s: 0.8, rot: 1 });
+  scat(0, 0, -36, 8, 6, [[-3.6, -39.5, 2.2], [3.6, -39.5, 2.2], [-6.4, -34, 1.5], [6.6, -33, 1.4], [0, -32, 1]]);
+  island(0, 0, -74, 8, { cp: true });
+  prop('mushroom_big', -5, 0, -78, { s: 0.9, rot: 2.6, solid: [0.45, 2.0] }); prop('rock_moss_a', 5.4, 0, -78, { s: 0.75, rot: 1.9 }); lantern(-2.6, 0, -69); lantern(2.6, 0, -69, COL.pink);
+  scat(0, 0, -74, 8, 6, [[-5, -78, 1.8], [5.4, -78, 1.5], [-2.6, -69, 1], [2.6, -69, 1]]);
+  const brR = g14_bridge(0, 0, -44, 22, g14_COLS[0]);
+  island(-17, 1.2, -52, 2.3); prop('tulip', -17.2, 1.2, -52.6, { s: 0.7 });   // petite île secrète
+  let t1 = 0;
+
+  // ───────── Zone 2 (orange) : feuille de Pim, tournesol de Lou, deux étages
+  const LX = 0, LZ = -85.5, SXX = 0, SZZ = -107.5, H1 = 3.2, H2 = 6.4;
+  island(0, H1, -97, 7.5, { cp: true });
+  prop('mushroom_big', 5, H1, -95, { s: 0.85, rot: 0.5, tint: { A: COL.lilac, B: COL.pink }, solid: [0.4, 2.0] }); prop('crystal_cluster', -5.2, H1, -99, { s: 0.8, tint: { glow: COL.pink } });
+  scat(0, H1, -97, 7.5, 5, [[5, -95, 1.6], [-5.2, -99, 1.5]]);
+  ronchon(2.5, H1, -97, 'p', 2, 3);
+  island(0, Y, -120, 8, { cp: true });
+  tree(-6.2, Y, -122, 1.0, undefined, 'tree_tall'); prop('stump', 6, Y, -124, { s: 0.75, rot: 1, solid: [0.55, 0.75] }); lantern(-2.6, Y, -127); lantern(2.6, Y, -127, COL.pink);
+  scat(0, Y, -120, 8, 6, [[-6.2, -122, 1.5], [6, -124, 1.4], [-2.6, -127, 1], [2.6, -127, 1]]);
+  const leaf = grower('eau', LX, LZ, 0, H1, 0.3, 1.9, { hold: 16, up: 0.6, down: 0.5, noSelf: true, noCol: false, draw: padVisual('eau', LX, LZ) });
+  const sun = grower('soleil', SXX, SZZ, H1, H2, 0.2, 1.9, { hold: 16, up: 0.6, down: 0.5, noSelf: true, draw: padVisual('soleil', SXX, SZZ) });
+  m1_gauge(leaf); m1_gauge(sun);
+  const brO = g14_bridge(0, Y, -128, 22, g14_COLS[1]);
+  let t2 = 0;
+
+  // ───────── Zone 3 (jaune) : relais de dalles, pont de graines
+  island(0, Y, -158, 8, { cp: true });
+  prop('mushroom_house', 6.4, Y, -153, { rot: -2.4, solid: [1.6, 3.7] }); prop('snail', -5.6, Y, -154, { s: 0.7, rot: 2 });
+  scat(0, Y, -158, 8, 6, [[6.4, -153, 3], [-5.6, -154, 1.2], [-3.5, -161.5, 2.2]]);
+  island(0, Y, -200, 8, { cp: true });
+  prop('rock_tall', 5.6, Y, -203, { s: 0.7, rot: 2.6 }); prop('mushroom_big', -5.4, Y, -204, { s: 0.9, rot: 1.2, solid: [0.4, 2.0] });
+  scat(0, Y, -200, 8, 6, [[5.6, -203, 1.6], [-5.4, -204, 1.5], [3.5, -196, 2.2]]);
+  ronchon(-3.5, Y, -203, 'm', 3, 4);
+  const plA = plate(-3.5, Y, -161.5, 0xff8fc0), plB = plate(3.5, Y, -196, 0x6ecbff);
+  const dandes = [[1.5, Y + 0.3, -172.5], [-1.5, Y + 0.6, -179.5], [1.0, Y + 0.3, -186.5]].map(([x, y, z]) => g14_dande(x, y, z));
+  island(13, Y + 0.8, -178, 2.4); prop('tulip', 13.3, Y + 0.8, -178.4, { s: 0.7 });   // petite île secrète
+  let bk3 = 0, lin3 = 0, t3 = 0;
+  const applyDandes = (quiet) => dandes.forEach((p, i) => p.set(smooth(clamp(bk3 * 3.2 - i, 0, 1)), quiet));
+
+  // ───────── Zone 4 (vert) : quatre dalles à suivre dans l'ordre des petits points
+  island(0, Y, -232, 10, { cp: true });
+  const SO = [{ x: -7.5, id: 0, o: 3 }, { x: -2.5, id: 0, o: 1 }, { x: 2.5, id: 1, o: 4 }, { x: 7.5, id: 1, o: 2 }];
+  SO.forEach(s => { slab(s.x, Y, -234, s.id); s.was = false; s.lit = false; s.bulb = M(sphere(0.34, 10, 8), basic(0xcfd8e8), s.x, Y + 3.6, -234, world, 0, false); });
+  m1_bk(() => { SO.forEach(s => { for (let k = 0; k < s.o; k++) M(sphere(0.2, 8, 6), g14_COLS[(s.o - 1) * 2 % 7], s.x + (k - (s.o - 1) / 2) * 0.55, Y + 2.5, -234, world, 0, false); }); });
+  tree(-9.6, Y, -229, 1.0, [0xb9f3ea, 0xd9b3ff, 0xffa8d0], 'tree_tall'); prop('mushroom_cluster', 9.4, Y, -229, { s: 0.9, rot: 2 }); lantern(-3, Y, -226); lantern(3, Y, -226, COL.pink);
+  scat(0, Y, -232, 10, 7, [[-9.6, -229, 1.6], [9.4, -229, 1.5], [-7.5, -234, 2.2], [-2.5, -234, 2.2], [2.5, -234, 2.2], [7.5, -234, 2.2], [-3, -226, 1], [3, -226, 1]]);
+  const brG = g14_bridge(0, Y, -242, 44, g14_COLS[3]);
+  let ordN = 1;
+
+  // ───────── Arène du Roi Nuage Grognon
+  island(0, Y, AZ, 16, { cp: true });
+  tree(-13, Y, -296, 1.1, undefined, 'tree_round'); tree(13, Y, -297, 1.0, [0xffa8d0, 0xffc2a0, 0xd9b3ff], 'tree_round'); prop('mushroom_house', 12, Y, -309, { rot: -2.4, solid: [1.6, 3.7] });
+  prop('crystal_cluster', -12.5, Y, -308, { s: 0.9, tint: { glow: COL.gold } });
+  scat(0, Y, AZ, 16, 12, [[-13, -296, 1.7], [13, -297, 1.5], [12, -309, 3], [-12.5, -308, 1.6], [0, -307, 6], [-8, -309, 2.4], [8, -309, 2.4]]);
+  const roi = g14_roi(0, Y + 6.2, BZ);
+  // deux couples de cibles : phase 1 (arroser à gauche, éblouir à droite), phase 3 (côtés échangés)
+  const SPX = 8, SPZ = -309, off = -500;
+  const mk = (type, x) => { const t = grower(type, x, SPZ, off, off, 0.2, 0.2, { hold: 4, up: 0.9, down: 0.8, noCol: true, quiet: false, draw: padVisual(type, x, SPZ) }); m1_gauge(t); return t; };
+  const sp1 = [mk('eau', -SPX), mk('soleil', SPX)], sp3 = [mk('eau', SPX), mk('soleil', -SPX)];
+  const ringG = new THREE.Group(); ringG.position.set(0, Y + 0.08, -307); world.add(ringG); ringG.visible = false;
+  const ringM = basic(0xffffff, { transparent: true, opacity: 0.6, depthWrite: false });
+  M(new THREE.TorusGeometry(5.2, 0.16, 6, 48), ringM, 0, 0, 0, ringG, 0, false).rotation.x = Math.PI / 2;
+  M(new THREE.CircleGeometry(5.2, 40), basic(0xffffff, { transparent: true, opacity: 0.12, depthWrite: false }), 0, 0, 0, ringG, 0, false).rotation.x = -Math.PI / 2;
+  const lanes = [g14_lane(BZ + 5, -286.5), g14_lane(BZ + 5, -286.5)];
+  const B = { ph: 0, idle: 4, gust: null, n: 0, prog: 0, wins: 0, gold: 0, hit: [-99, -99], puff: 0, blow: 0, mood: 0, crown: 0, endT: 0, quiet: 0 };
+  const NEED = [0, 4, 3, 5]; G.B = B; G.SO = SO; G.bk = bk; G.ord = () => ordN;
+  const setSpots = (ph) => {
+    for (const [i, arr] of [[1, sp1], [3, sp3]]) for (const t of arr) { const on = ph === i; t.y0 = t.y1 = on ? Y : off; if (!on) { t.charge = t.hold = 0; t.full = false; t.fed = false; } }
+    ringG.visible = ph === 2;
+  };
+  setSpots(0);
+
+  // ───────── lucioles : 26 (dont quelques-unes cachées)
+  [[0, 1.4, -6], [4, 1.9, -15], [-3, 1.9, -25], [-4, 1.6, -36], [4, 1.6, -36], [0, 3.2, -54], [0, 3.2, -60], [-4, 1.6, -76], [4, 1.6, -76], [0, 6, -91], [0, 4.6, -99], [0, 8, -110], [-4, 8, -122],
+   [0, 8, -138], [4, 8, -158], [1.5, 8.6, -172.5], [-1.5, 8.8, -179.5], [1, 8.6, -186.5], [-4, 8, -200], [0, 8, -216], [-5, 8, -232], [5, 8, -232], [0, 8.4, -258], [0, 8.4, -272], [-6, 8, -300], [6, 8, -300]]
+    .forEach(p => firefly(...p));
+  firefly(-17, 3, -52); firefly(13, 8.4, -178); firefly(-11, 8, -318);
+
+  // ───────── décor lointain
+  m1_whale(-46, 1, -60, 2.4, 0xfff4fb, 14, 0.06, 0); m1_whale(42, 24, -190, 1.8, 0xf3ecff, 20, 0.04, 2);
+  m1_flock(7, 0, 30, -80, 1, 300, 6, 0xffffff, 0); m1_flock(5, 0, 40, -200, -1, 320, 5, 0xffeef6, 120);
+  m1_perchBirds([[-6, 0, 5.4], [3, 0, 6.8], [-2.4, 0, -78], [5.8, Y, -203], [-6.6, Y, -154], [9.4, Y, -228]]);
+  backdrop({ rainbow: false, len: 330, far: [[-32, -4, -30, 5], [36, 4, -62, 6], [-36, 8, -100, 5], [34, 14, -140, 6], [-34, 16, -180, 5], [36, 18, -220, 6], [-34, 18, -260, 5], [36, 18, -300, 6], [16, -6, 26, 4]],
+    farDeco: (i, x, y, z, r) => { if (!ASSETS.windmill) return false;
+      if (i % 2 === 0) windmill(x, y, z - 1, 1.5, i ? -0.5 : 0.6, true); else prop('mushroom_house', x, y, z - 1, { s: 1.5, rot: i, far: true, tint: { A: [0xff7f9f, 0xb9f3ea, COL.lilac][i % 3], B: 0xd9b3ff } });
+      prop(['tree_round', 'crystal_cluster', 'tree_tall'][i % 3], x + r * 0.5, y, z + r * 0.2, { s: [1.1, 1.6, 1.0][i % 3], rot: i * 2, far: true }); prop('bush_berry', x - r * 0.1, y, z + r * 0.6, { s: 1.4, far: true }); return true; } });
+
+  // ───────── logique : bourrasques, phases du Roi
+  const fed = (t) => t.charge > 0.8 && t.hold > t.holdMax - 0.25;
+  const bothAt = (x, y, z, r) => players.every(p => !p.down && Math.hypot(p.pos.x - x, p.pos.z - z) < r && Math.abs(p.pos.y - y) < 1.6 && p.grounded);
+  const slabOn = (s, y) => players.some(p => p.id === s.id && !p.down && p.grounded && Math.abs(p.pos.y - y) < 0.6 && Math.hypot(p.pos.x - s.x, p.pos.z - (s.z ?? -234)) < 1.5);
+  const startGust = () => {
+    const n = B.n++; let xs;
+    if (B.ph === 1) xs = [n % 2 ? SPX : -SPX]; else if (B.ph === 2) xs = [0]; else xs = n % 3 === 2 ? [-SPX, SPX] : [n % 2 ? SPX : -SPX];
+    B.gust = { xs, t: 0, tele: B.ph === 2 ? 1.8 : 1.6, blow: 1.5 }; B.quiet = 0;
+    xs.forEach((x, i) => lanes[i].show(x, B.ph === 2 ? 5.4 : 4.8, 1)); snd(300, 0.3, 'triangle', 0.04, 0.7);
+  };
+  const endGust = () => { B.gust = null; lanes.forEach(l => l.show(0, 4, 0)); B.blow = 0;
+    if (B.ph === 2) { B.gold = 6.5; B.hit = [-99, -99]; snd(740, 0.3, 'sine', 0.05, 1.3); } else B.idle = B.ph === 3 ? 2.4 : 3; };
+  const phaseDone = () => {
+    const i = B.ph + 3; lightBand(i, 0, Y + 4, BZ + 8); B.prog = 0; B.wins = 0; B.gold = 0; B.gust && endGust(); B.gust = null; lanes.forEach(l => l.show(0, 4, 0));
+    fxConfetti(0, Y + 4, -312, 30, 6); shake(0.25);
+    if (B.ph === 3) { B.ph = 4; setSpots(0); fanfare(0, Y + 6, -318); [0, 1, 2, 3, 4, 5, 6].forEach(k => setTimeout(() => { fxSparkle(0, 20 + k * 3, -350, [g14_COLS[k], 0xffffff], 16, 8, 1.4, 1.6); snd(392 * Math.pow(2, k / 7), 0.3, 'sine', 0.05); }, 400 + k * 160)); }
+    else { B.ph++; setSpots(B.ph); B.idle = 3.5; }
+  };
+  L.onStrike = (p) => {
+    if (B.ph === 2 && B.gold > 0 && Math.hypot(p.pos.x, p.pos.z + 307) < 6.3) {
+      B.hit[p.id] = time; ring(p.pos.x, p.pos.y + 0.2, p.pos.z, SLOT[p.id], 3, 0.5); snd(520, 0.2, 'triangle', 0.06, 1.5);
+      if (time - B.hit[1 - p.id] < 3.5) { B.wins++; B.gold = 0; B.hit = [-99, -99]; B.idle = 2.5; ring(0, Y + 0.3, -307, 0xffd93a, 7, 0.6); fxSparkle(0, Y + 1.5, -307, [0xffd93a, 0xffffff], 20, 5, 1, 1.3); snd(880, 0.3, 'sine', 0.07, 1.4);
+        setBand(5, B.wins / NEED[2]); if (B.wins >= NEED[2]) phaseDone(); }
+    }
+  };
+  L.playerHook = (p, inp, dt) => {
+    if (!B.gust || B.gust.t < B.gust.tele || p.down || p.pos.y < Y - 1 || p.pos.z > -286.5 || p.pos.z < BZ + 5) return;
+    for (const x of B.gust.xs) if (Math.abs(p.pos.x - x) < (B.ph === 2 ? 2.7 : 2.4)) { p.pos.z += 5.2 * dt; if (Math.random() < dt * 14) fxSparkle(p.pos.x, p.pos.y + 1, p.pos.z, [0xffffff, 0xdff3ff], 1, 2, 0.5, 0.8); }
+  };
+
+  const applyAll = () => { for (let i = 0; i < 7; i++) arc.set(i, bk[i]); brR.set(brR.k); brO.set(brO.k); brG.set(brG.k); applyDandes(true);
+    SO.forEach(s => s.bulb.material.color.setHex(s.lit ? 0x5fd67a : 0xcfd8e8)); setSpots(B.ph); ringG.visible = B.ph === 2; };
+  L.snap = () => ({ bk: bk.slice(), kR: brR.k, kO: brO.k, kG: brG.k, bk3, t1, t2, t3, ord: ordN, lits: SO.map(s => s.lit), ph: B.ph, prog: B.prog, wins: B.wins, tg: L.targets.map(t => [t.charge, t.hold]) });
+  L.restore = (s) => {
+    s.bk.forEach((v, i) => { bk[i] = v; }); brR.set(s.kR); brO.set(s.kO); brG.set(s.kG); bk3 = s.bk3; lin3 = 0; t1 = s.t1; t2 = s.t2; t3 = s.t3; ordN = s.ord;
+    SO.forEach((o, i) => { o.lit = s.lits[i]; o.was = false; });
+    B.ph = s.ph; B.prog = s.prog; B.wins = s.wins; B.gust = null; B.gold = 0; B.hit = [-99, -99]; B.idle = 4; B.blow = 0; B.puff = 0; B.endT = 0; lanes.forEach(l => l.show(0, 4, 0));
+    L.targets.forEach((t, i) => { t.charge = s.tg[i][0]; t.hold = s.tg[i][1]; t.fed = false; t.full = t.charge >= 1; });
+    applyAll(); if (B.ph < 4) { B.mood = [0, 0, 0.3, 0.6][B.ph]; B.crown = 0; roi.crown.scale.setScalar(0.001); roi.smile.visible = false; roi.frown.visible = true; }
+  };
+
+  L.tick.push((t, dt) => lanes.forEach(l => l.tick(t)));
+  L.update = (dt) => {
+    // 1) rouge : les deux dalles pressées ensemble
+    if (!bk[0]) { const both = slabOn({ x: -3.6, z: -39.5, id: 0 }, 0) && slabOn({ x: 3.6, z: -39.5, id: 1 }, 0); t1 = both ? t1 + dt : Math.max(0, t1 - dt); if (t1 > 0.7) { lightBand(0, 0, 0, -50); fanfare(0, 1, -50); } }
+    brR.set(approach(brR.k, bk[0] ? 1 : 0, dt * 0.33));
+    // 2) orange : les deux au sommet du second étage
+    if (!bk[1]) { t2 = bothAt(0, Y, -120, 7.5) ? t2 + dt : 0; if (t2 > 0.6) { lightBand(1, 0, Y, -128); fanfare(0, Y, -124); } }
+    brO.set(approach(brO.k, bk[1] ? 1 : 0, dt * 0.33));
+    // 3) jaune : le pont de graines tient tant qu'une des deux dalles est pressée
+    const act = plA.pressed || plB.pressed; lin3 = act ? 0.8 : Math.max(0, lin3 - dt);
+    bk3 = approach(bk3, lin3 > 0 ? 1 : 0, dt * (lin3 > 0 ? 0.45 : 0.9)); applyDandes(false);
+    if (!bk[2]) { t3 = bothAt(0, Y, -200, 7.5) ? t3 + dt : 0; if (t3 > 0.6) { lightBand(2, 0, Y, -200); fanfare(0, Y, -200); } }
+    // 4) vert : les dalles dans l'ordre des points
+    if (!bk[3]) {
+      for (const s of SO) {
+        const on = slabOn(s, Y);
+        if (on && !s.was && !s.lit) {
+          if (s.o === ordN) { s.lit = true; ordN++; s.bulb.material.color.setHex(0x5fd67a); snd(440 * Math.pow(1.26, s.o - 1), 0.3, 'triangle', 0.07, 1.2); ring(s.x, Y + 0.2, -234, 0x5fd67a, 3, 0.5); fxSparkle(s.x, Y + 2, -234, [0x5fd67a, 0xffffff], 10, 3, 0.8, 1); }
+          else { SO.forEach(o => { o.lit = false; o.bulb.material.color.setHex(0xcfd8e8); }); ordN = 1; snd(180, 0.3, 'sawtooth', 0.05, 0.5); puff(s.x, Y + 1.5, -234, [0xffffff, 0xcfd8e8], 8, 2, 2, 0.5, 1); }
+        }
+        s.was = on;
+      }
+      if (ordN > 4) { lightBand(3, 0, Y, -250); fanfare(0, Y + 1, -240); }
+    }
+    brG.set(approach(brG.k, bk[3] ? 1 : 0, dt * 0.3));
+
+    // 5) le Roi Nuage Grognon
+    if (B.ph === 0 && bk[3] && players.some(p => p.pos.z < -288 && p.pos.y > Y - 1)) { B.ph = 1; B.idle = 4.5; setSpots(1); snd(120, 0.8, 'sine', 0.06, 0.6); shake(0.15); }
+    if (B.ph >= 1 && B.ph <= 3) {
+      if (B.gust) {
+        const gu = B.gust; gu.t += dt; B.puff = approach(B.puff, gu.t < gu.tele ? gu.t / gu.tele : 0.2, dt * 3);
+        if (gu.t >= gu.tele) { if (!B.blow) { B.blow = 1; xsSound(); } lanes.forEach((l, i) => { if (i < gu.xs.length) l.show(gu.xs[i], l.w, 2); }); }
+        if (gu.t >= gu.tele + gu.blow) endGust();
+      } else {
+        B.puff = approach(B.puff, 0, dt * 2);
+        if (B.ph === 2) { if (B.gold > 0) { B.gold -= dt; if (B.gold <= 0) B.idle = 1.5; } else { B.idle -= dt; if (B.idle <= 0) startGust(); } }
+        else { B.idle -= dt; if (B.idle <= 0) startGust(); }
+      }
+      if (B.ph === 1 || B.ph === 3) {
+        const [te, ts] = B.ph === 1 ? sp1 : sp3, both = fed(te) && fed(ts);
+        B.prog = both ? B.prog + dt : Math.max(0, B.prog - dt * 0.4); setBand(B.ph + 3, Math.min(1, B.prog / NEED[B.ph]));
+        if (B.prog >= NEED[B.ph]) phaseDone();
+      }
+    } else B.puff = approach(B.puff, 0, dt * 2);
+    ringM.color.setHex(B.gold > 0 ? (Math.sin(time * 10) > 0 ? 0xffd93a : 0xfff3a0) : 0xffffff); ringM.opacity = B.gold > 0 ? 0.9 : 0.35;
+    if (B.ph === 4) { B.endT += dt; B.crown = approach(B.crown, 1, dt * 0.6); if (!L.done && B.endT > 3 && atGoal(0, Y, -300, 4)) { L.done = true; L.winText = 'Le Roi Nuage Grognon sourit et l\'arc-en-ciel brille de toutes ses couleurs ! Pim et Lou ont rendu les couleurs aux Jardins du Ciel.'; } }
+    // visage et corps du Roi
+    const target = B.ph === 4 ? 1 : [0, 0, 0.3, 0.6][B.ph]; B.mood = approach(B.mood, target, dt * 0.5);
+    const bob = Math.sin(time * 0.9) * 0.4, ref = players[active] || players[0];
+    roi.g.position.y = Y + 6.2 + bob; roi.g.rotation.z = Math.sin(time * 0.6) * 0.03;
+    roi.cheeks.forEach(c => c.scale.setScalar(1 + B.puff * 0.7)); roi.mouthO.visible = B.blow > 0; roi.mouthO.scale.set(1 + 0.2 * Math.sin(time * 20), 1, 0.5);
+    roi.frown.visible = !B.blow && B.mood < 0.6; roi.smile.visible = !B.blow && B.mood >= 0.6;
+    roi.brows.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = s * lerp(0.45, -0.25, B.mood); b.position.y = 2.05 + B.mood * 0.3; });
+    const px = clamp((ref.pos.x) * 0.02, -0.25, 0.25); roi.pups.forEach(p => { p.position.x = (p === roi.pups[0] ? -1.55 : 1.55) + px; p.position.y = 0.85 + clamp((ref.pos.y - Y) * 0.01, -0.1, 0.15); });
+    roi.crown.scale.setScalar(Math.max(0.001, B.crown)); roi.crown.rotation.z = Math.sin(time) * 0.05;
+    if (B.puff > 0.8 && !B.blow && Math.random() < dt * 6) puff(0, Y + 6, BZ + 4, [0xffffff, 0xdfeaff], 1, 2, 1, 0.6, 1.6);
+  };
+  const xsSound = () => { snd(200, 1.3, 'sine', 0.03, 0.6); };
+
+  // ───────── indices selon l'étape
+  L.hintFn = () => {
+    const ref = mode === 'solo' ? players[active] : players.reduce((a, b) => (a.down ? b : b.down ? a : a.pos.z > b.pos.z ? a : b)), z = ref.pos.z;
+    if (z > -29) return 'L\'arc-en-ciel est éteint ! Suivez les petites îles : chaque défi rallume une couleur.';
+    if (z > -64 && !bk[0]) return 'Rouge : chacun sur sa dalle, à sa couleur. Les deux ensemble, et le pont rouge se déploie !';
+    if (z > -64) return 'Le pont rouge est là ! Traversez-le tous les deux.';
+    if (z > -82 && !bk[1]) return 'Orange : Pim arrose la grande feuille pour qu\'elle monte, puis Lou fait pousser le tournesol. Escaladez !';
+    if (!bk[1]) return z > -112 ? 'Pim arrose la feuille, Lou éblouit le tournesol : maintenez votre pouvoir, ils restent hauts un moment.' : 'Montez tous les deux au sommet : la couleur orange arrive !';
+    if (z > -152) return 'Le pont orange est déployé ! Traversez-le tous les deux.';
+    if (!bk[2]) return plA.pressed || plB.pressed ? 'Les graines forment un pont tant qu\'une dalle est pressée. Passez l\'un après l\'autre, et relayez-vous sur la dalle d\'en face !' : 'Jaune : un héros reste sur la dalle rose, l\'autre traverse les graines jusqu\'à la dalle bleue. Puis on échange !';
+    if (!bk[3]) return z > -208 ? 'Bravo ! Continuez vers l\'île aux quatre dalles.' : 'Vert : comptez les petits points ! Marchez sur les dalles dans l\'ordre 1, 2, 3, 4. Pim et Lou en alternance.';
+    if (B.ph === 0) return 'Le pont vert est déployé ! Le Roi Nuage Grognon vous attend sur la grande île.';
+    if (B.ph === 1) return 'Bleu : Pim arrose son bouton, Lou éblouit le sien, en même temps. Quand le Roi gonfle ses joues, quittez le couloir de vent !';
+    if (B.ph === 2) return B.gold > 0 ? 'Vite, un tourbillon (G) chacun dans le cercle doré, presque en même temps !' : 'Indigo : attendez le cercle doré. Quand il brille, un tourbillon (G) chacun dans le cercle !';
+    if (B.ph === 3) return 'Violet : encore la pluie et le soleil, côtés échangés. Attention, deux bourrasques à la fois : abritez-vous au milieu.';
+    return 'Le Roi sourit ! Rejoignez le cercle d\'arrivée tous les deux.';
+  };
+
+  // ───────── solution automatique (clavier)
+  const W = (T, ms) => T.attendre(ms);
+  const stand = async (T, i, x, y, z) => { await T.perso(i); T.tp(i, x, y, z); await W(T, 250); };
+  // les deux héros maintiennent leur pouvoir devant leurs cibles (Pim x px, Lou x lx), replacés quand aucune bourrasque ne souffle
+  const hold2 = async (T, ph, px, lx) => {
+    await T.perso(0); T.tenir('KeyF'); await T.perso(1); T.tenir('KeyF');
+    await T.jusqua(() => { if (B.ph !== ph) return true; if (!B.gust) for (const [i, x] of [[0, px], [1, lx]]) { const p = T.p[i]; if (Math.hypot(p.pos.x - x, p.pos.z - SPZ - 2) > 1.2) T.tp(i, x, Y + 0.3, SPZ + 2); } return false; }, 60000);
+    T.lacher('KeyF');
+  };
+  L.solution = [
+    { nom: 'Rouge : deux dalles', jouer: async (T) => { await stand(T, 0, -3.6, 0.3, -39.5); await stand(T, 1, 3.6, 0.3, -39.5); await T.jusqua(() => brR.k > 0.99, 9000);
+        for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, 0.3, -46); T.p[i].cam3.yaw = 0; await W(T, 200); T.tenir('KeyW'); await T.jusqua(() => T.p[i].pos.z < -70, 9000); T.lacher('KeyW'); await W(T, 200); } },
+      ok: () => bk[0] === 1 && players.every(p => p.pos.z < -66) },
+    { nom: 'Orange : feuille et tournesol', jouer: async (T) => {
+        await stand(T, 0, 0, 0.3, -79.5); T.tenir('KeyF'); await T.jusqua(() => leaf.charge > 0.97, 6000); T.lacher('KeyF');
+        await stand(T, 1, 0, H1 + 0.3, LZ); await stand(T, 1, 0, H1 + 0.3, -95);
+        await stand(T, 0, 0, H1 + 0.3, LZ); await stand(T, 0, 0, H1 + 0.3, -95);
+        await T.perso(1); T.tp(1, 0, H1 + 0.3, -102); await W(T, 250); T.tenir('KeyF'); await T.jusqua(() => sun.charge > 0.97, 6000); T.lacher('KeyF');
+        await stand(T, 0, 0, H2 + 0.3, SZZ); await stand(T, 0, 0, H2 + 0.3, -118); await stand(T, 1, 0, H2 + 0.3, SZZ); await stand(T, 1, 0, H2 + 0.3, -118);
+        await T.jusqua(() => brO.k > 0.99, 6000); },
+      ok: () => bk[1] === 1 && brO.k > 0.98 },
+    { nom: 'Jaune : relais', jouer: async (T) => {
+        for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, Y + 0.3, -135); } await T.jusqua(() => brO.k > 0.99, 1000);
+        await stand(T, 0, -3.5, Y + 0.3, -161.5); await stand(T, 1, 3, Y + 0.3, -162); await T.jusqua(() => bk3 > 0.99, 6000);
+        for (const [x, y, z] of [[1.5, Y + 0.9, -172.5], [-1.5, Y + 1.2, -179.5], [1, Y + 0.9, -186.5]]) await stand(T, 1, x, y, z);
+        await stand(T, 1, 3.5, Y + 0.3, -196); await stand(T, 0, 0, Y + 0.3, -165);
+        for (const [x, y, z] of [[1.5, Y + 0.9, -172.5], [-1.5, Y + 1.2, -179.5], [1, Y + 0.9, -186.5], [0, Y + 0.3, -194]]) await stand(T, 0, x, y, z);
+        await T.jusqua(() => bk[2] === 1, 4000); },
+      ok: () => bk[2] === 1 },
+    { nom: 'Vert : l\'ordre des points', jouer: async (T) => {
+        for (const i of [0, 1]) await stand(T, i, i ? 1 : -1, Y + 0.3, -226);
+        await stand(T, 0, -2.5, Y + 0.3, -234); await stand(T, 1, 7.5, Y + 0.3, -234); await stand(T, 0, -7.5, Y + 0.3, -234); await stand(T, 1, 2.5, Y + 0.3, -234);
+        await T.jusqua(() => brG.k > 0.99, 6000);
+        for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, Y + 0.3, -250); } await W(T, 300); },
+      ok: () => bk[3] === 1 },
+    { nom: 'Bleu : pluie et soleil', jouer: async (T) => {
+        for (const i of [0, 1]) await stand(T, i, i ? 3 : -3, Y + 0.3, -290);
+        await T.jusqua(() => B.ph === 1, 8000); await hold2(T, 1, -SPX + 2.5, SPX - 2.5); },
+      ok: () => bk[4] === 1 && B.ph === 2 },
+    { nom: 'Indigo : tourbillons', jouer: async (T) => {
+        for (let n = 0; n < 8 && B.ph === 2; n++) {
+          await T.jusqua(() => B.gold > 0 || B.ph !== 2, 15000); if (B.ph !== 2) break;
+          await stand(T, 0, -3.5, Y + 0.3, -307); await T.touche('KeyG', 140); await stand(T, 1, 3.5, Y + 0.3, -307); await T.touche('KeyG', 140); await W(T, 400); } },
+      ok: () => bk[5] === 1 && B.ph === 3 },
+    { nom: 'Violet : couleurs échangées', jouer: async (T) => { await hold2(T, 3, SPX - 2.5, -SPX + 2.5); },
+      ok: () => bk[6] === 1 && B.ph === 4 },
+    { nom: 'Arrivée', jouer: async (T) => { for (const i of [0, 1]) await stand(T, i, i ? 1 : -1, Y + 0.3, -300); await T.jusqua(() => L.done, 9000); },
+      ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 1-4 : fin ── */
+/* ── NIVEAU 2-4 : début ── */
+/* ============================================================
+   NIVEAU 2-4 — Les Chutes du Grand Barrage  (monde 2 : La Vallée des Rivières · pouvoirs : Lueur de Pim / Mélodie de Lou)
+   Mécanique propre au niveau : les VANNES et les NIVEAUX D'EAU. Une vanne (orange pour Pim, turquoise pour Lou) se tient avec le
+   pouvoir de son héros : tant qu'on la tient, l'eau d'un bassin monte (ou descend) et fait flotter nénuphars et radeaux, ou découvrir des pilotis.
+   Ronchons « en duo » : deux Ronchons liés, à calmer presque en même temps. Fin : le Castor Maître du Barrage (3 phases : boucher les fuites).
+   Briques locales préfixées g24_ ; l'état vit dans les fermetures de buildLevel2d.
+   ============================================================ */
+
+/** Vanne : roue à tenir avec le pouvoir de son héros. type 'lueur' (Pim, orange) ou 'chant' (Lou, turquoise). v.t = cible (charge 0..1). */
+function g24_valve(x, y, z, type, o = {}) {
+  const col = type === 'lueur' ? 0xff8a5c : 0x35c9ba, g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+  M(cyl(0.62, 0.78, 0.8, 10), 0xb98050, 0, 0.4, 0, g, 0.05); M(cyl(0.5, 0.55, 0.12, 10), col, 0, 0.84, 0, g, 0.04); M(cyl(0.11, 0.14, 1.2, 7), 0x7a4f28, 0, 1.4, 0, g, 0.05);
+  M(new THREE.TorusGeometry(1.15, 0.05, 5, 26).rotateX(Math.PI / 2), basic(col, { transparent: true, opacity: 0.55 }), 0, 0.05, 0, g, 0, false);
+  bake(g);
+  const wheel = new THREE.Group(); wheel.position.set(0, 1.62, 0.18);
+  M(new THREE.TorusGeometry(0.62, 0.09, 6, 22), col, 0, 0, 0, wheel, 0.05); M(sphere(0.17, 9, 7), COL.gold, 0, 0, 0.05, wheel, 0.05);
+  for (let k = 0; k < 4; k++) M(cyl(0.05, 0.05, 1.22, 5).rotateZ(k * Math.PI / 4), 0xd9a878, 0, 0, 0, wheel, 0.04);
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; M(sphere(0.1, 7, 5), 0xfff3e0, Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.02, wheel, 0, false); }
+  bake(wheel); g.add(wheel);
+  const halo = glow(col, 4.2, 0.3); halo.position.set(0, 1.62, 0.4); g.add(halo);
+  const V = { g, wheel, halo, type, ang: 0 };
+  V.t = grower(type, x, z, y + 1.6, y + 1.6, 0, 0, { noCol: true, quiet: true, hold: o.hold ?? 3.5, up: o.up ?? 0.8, down: o.down ?? 0.45,
+    draw: (e, top, fed) => { V.ang = e * 7; wheel.rotation.z = V.ang + (fed ? Math.sin(time * 16) * 0.05 : 0); halo.material.opacity = 0.28 + e * 0.55 + (fed ? Math.sin(time * 14) * 0.06 : 0); halo.scale.setScalar(4.2 + e * 2.2); } });
+  V.setY = (yy) => { g.position.y = yy; V.t.y0 = V.t.y1 = yy + 1.6; };
+  return V;
+}
+
+/** Nénuphar-pont : marches qui apparaissent quand le pont se déploie. */
+const g24_pad = (r) => () => {
+  const g = new THREE.Group();
+  M(cyl(r, r * 0.93, 0.34, 26), 0x62c97f, 0, -0.17, 0, g, 0.02); M(new THREE.TorusGeometry(r * 0.96, 0.08, 5, 26).rotateX(Math.PI / 2), 0x8ee39a, 0, 0.0, 0, g, 0, false);
+  for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.3; M(new THREE.BoxGeometry(r * 0.8, 0.03, 0.07), 0x4aa968, Math.cos(a) * r * 0.42, 0.01, Math.sin(a) * r * 0.42, g, 0, false).rotation.y = -a; }
+  for (let k = 0; k < 7; k++) { const a = k * 0.9; M(sphere(0.2, 7, 5), k % 2 ? 0xffc2e0 : 0xffffff, r * 0.3 + Math.cos(a) * 0.22, 0.08, r * 0.1 + Math.sin(a) * 0.22, g, 0, false).scale.y = 0.4; }
+  return bake(g);
+};
+
+/** Bassin d'écluse : colonne d'eau dont le niveau (de lo à hi) suit k (0..1). Des flotteurs (nénuphar, radeau) suivent l'eau ; des pilotis ne sont praticables que si l'eau est basse. */
+function g24_basin(x, z, R, lo, hi) {
+  const B = { x, z, R, lo, hi, k: 0, level: lo, floats: [], piles: [], prev: lo, sndT: 0 };
+  const tex = waterTex.clone(); tex.needsUpdate = true; tex.repeat.set(5, 2);
+  const mat = basic(0x58c8dc, { map: tex, transparent: true, opacity: 0.8, depthWrite: false });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 16, 44, 1), mat); body.position.set(x, lo - 8, z); body.renderOrder = 2; world.add(body);
+  const foam = new THREE.Mesh(new THREE.RingGeometry(R - 1.1, R + 0.05, 44), basic(0xffffff, { transparent: true, opacity: 0.65, depthWrite: false })); foam.rotation.x = -Math.PI / 2; world.add(foam);
+  // douves de la cuve : pieux seulement sur la moitié du fond (rien devant la caméra)
+  { const sg = new THREE.Group(); world.add(sg); const n = 15;
+    for (let i = 0; i < n; i++) { const a = Math.PI + (i + 0.5) / n * Math.PI, px = x + Math.cos(a) * (R + 0.15), pz = z + Math.sin(a) * (R + 0.15) * 0.999; M(cyl(0.3, 0.34, hi - lo + 4.2, 7), 0x9a6a48, px, (lo - 3 + hi + 1.2) / 2, pz, sg, 0.05); M(sphere(0.34, 8, 6), i % 2 ? 0xfff3e0 : 0xffd27a, px, hi + 1.25, pz, sg, 0.05, false); }
+    bake(sg); }
+  B.set = (k) => {
+    k = clamp(k, 0, 1); B.k = k; const lv = lerp(lo, hi, smooth(k)); B.level = lv; body.position.y = lv - 8; foam.position.y = lv + 0.05; tex.offset.y = (time * 0.05) % 1;
+    for (const f of B.floats) { const top = lv + f.off; moveCol(f.col, f.x, top, f.z); f.g.position.y = top - (f.dg || 0); for (const a of f.att || []) a.v.setY(top); }
+    for (const p of B.piles) { const on = lv < p.top + 0.3; if (on !== p.on) { p.on = on; moveCol(p.col, p.x, on ? p.top : -999, p.z); p.col.dy = 0; } p.g.position.y = p.top; }
+  };
+  B.addPile = (px, pz, r, top) => {
+    const g = new THREE.Group(); g.position.set(px, top, pz); world.add(g);
+    M(cyl(r, r * 1.08, top + 6, 14), 0xb98050, 0, -(top + 6) / 2 - 0.0, 0, g, 0.03); M(cyl(r, r, 0.14, 18), toonTex(0xeec08e, plankTex), 0, -0.07, 0, g, 0.02);
+    for (let k = 0; k < 6; k++) { const a = k * 1.047; M(cyl(0.2, 0.2, r * 1.9, 6).rotateZ(Math.PI / 2), k % 2 ? 0xc98f5e : 0xa8713c, Math.cos(a) * r * 0.2, -0.3 - k * 0.55, Math.sin(a) * r * 0.2, g, 0.04).rotation.y = a; }
+    bake(g); const p = { g, x: px, z: pz, top, r, on: true, col: addCol(px, top, pz, r * 0.96, 0.6) }; B.piles.push(p); return p;
+  };
+  /** Nénuphar géant (kind 'lily') ou radeau de rondins ('log') qui flotte. */
+  B.addRaft = (ox, oz, r, kind) => {
+    const g = new THREE.Group(); world.add(g);
+    if (kind === 'log') {
+      for (let i = 0; i < 8; i++) { const zz = (i - 3.5) * 0.85, len = 2 * Math.sqrt(Math.max(0.6, r * r - zz * zz)) * 0.97; M(cyl(0.44, 0.44, len, 10).rotateZ(Math.PI / 2), i % 2 ? 0xc98f5e : 0xa8713c, 0, -0.35, zz, g, 0.03); }
+      for (const s of [-1, 1]) M(cyl(0.1, 0.1, r * 1.9, 6).rotateX(Math.PI / 2), 0xfff3e0, s * r * 0.55, 0.0, 0, g, 0.02);
+    } else {
+      M(cyl(r, r * 0.93, 0.34, 34), 0x62c97f, 0, -0.17, 0, g, 0.02); M(new THREE.TorusGeometry(r * 0.97, 0.1, 6, 34).rotateX(Math.PI / 2), 0x8ee39a, 0, 0.0, 0, g, 0, false);
+      for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.2; M(new THREE.BoxGeometry(r * 0.9, 0.03, 0.08), 0x4aa968, Math.cos(a) * r * 0.46, 0.01, Math.sin(a) * r * 0.46, g, 0, false).rotation.y = -a; }
+      for (let k = 0; k < 9; k++) { const a = k * 0.7; M(sphere(0.3, 8, 6), k % 2 ? 0xffc2e0 : 0xffffff, -r * 0.55 + Math.cos(a) * 0.4, 0.12, r * 0.3 + Math.sin(a) * 0.4, g, 0, false).scale.y = 0.4; }
+    }
+    bake(g); const f = { g, x: x + ox, z: z + oz, off: 0.1, r, dg: kind === 'log' ? 0.09 : 0, att: [], col: addCol(x + ox, lo + 0.1, z + oz, r * 0.95, 0.5) }; g.position.set(f.x, lo + 0.1, f.z); B.floats.push(f); return f;
+  };
+  /** Chute dans le bassin = chute dans l'eau (retour au point de passage). */
+  B.kill = (dt) => {
+    for (const p of players) if (!p.down && Math.hypot(p.pos.x - x, p.pos.z - z) < R - 0.1 && p.pos.y < B.level - 0.3 && p.pos.y > B.level - 14) {
+      puff(p.pos.x, B.level + 0.2, p.pos.z, [0xffffff, 0xbfeaff, 0x8fdcff], 22, 5, 6, 0.8, 1.4, 14); ring(p.pos.x, B.level + 0.06, p.pos.z, 0xffffff, 4, 0.7); snd(240, 0.35, 'sine', 0.07, 0.4); fallOut(p, true);
+    }
+    B.sndT -= dt; if (Math.abs(B.level - B.prev) > 0.5 * dt && B.sndT <= 0) { B.sndT = 0.32; snd(170 + B.level * 14, 0.16, 'sine', 0.022, B.level > B.prev ? 1.5 : 0.65); const a = Math.random() * 6.283; puff(x + Math.cos(a) * (R - 1), B.level + 0.2, z + Math.sin(a) * (R - 1), [0xffffff, 0xbfeaff], 2, 1.4, 1.5, 0.6, 1); }
+    B.prev = B.level;
+  };
+  B.set(0); return B;
+}
+
+/** Ronchons en duo : un fil doré relie les deux. Si l'un est calmé et que l'autre ne l'est pas dans les `win` secondes, le premier se réveille. */
+function g24_duo(a, b, win = 4.5) {
+  const D = { a, b, t: 0, win };
+  const pts = Array.from({ length: 9 }, () => new THREE.Vector3()), geo = new THREE.BufferGeometry().setFromPoints(pts), lm = new THREE.LineBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.95 });
+  const line = new THREE.Line(geo, lm); line.frustumCulled = false; world.add(line);
+  const wake = (e) => { e.calm = false; e.calmT = 0; e.brows.visible = true; e.flower.visible = false; e.mouth.rotation.z = 0; e.mouth.position.y = 0.52; e.hp = e.K.hp; e.stun = 0; e.flash = 0.3; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false];
+    ring(e.x, e.y + 0.3, e.z, 0xff6a5c, 3.5, 0.6); puff(e.x, e.y + 1, e.z, [0xff6a5c, 0xffffff], 12, 4, 3, 0.6, 1.2); [330, 262, 196].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sawtooth', 0.04, 0.6), i * 80)); };
+  D.wake = wake;
+  L.tick.push((t, dt) => {
+    const A = a.calm, C = b.calm; line.visible = !(A && C);
+    if (A !== C) { D.t += dt; if (D.t > D.win) { wake(A ? a : b); D.t = 0; } } else D.t = 0;
+    const k = clamp(D.t / D.win, 0, 1), P = pts;
+    for (let i = 0; i < 9; i++) { const u = i / 8; P[i].set(lerp(a.x, b.x, u), lerp(a.y, b.y, u) + 0.85 - Math.sin(u * Math.PI) * 0.35 + Math.sin(t * 5 + i) * 0.04, lerp(a.z, b.z, u)); }
+    geo.setFromPoints(P); lm.color.setHex(k > 0.02 ? (Math.sin(t * (6 + k * 18)) > 0 ? 0xff5a4a : 0xffe08a) : 0xffd54a);
+  });
+  return D;
+}
+
+function buildLevel2d() {
+  setSky(0x4f7fe0, 0xffc890, 0xffe6bf, 0xffc890, 0xffd6a8, 2.5, 0xfff1e2);
+  const WY = -1.6, PAL = { grass: 0x9bdc7a, lip: 0x5fbf73, dirt: 0xd3a070, flora: ['daisy', 'tulip'] };
+  L.powers = ['lueur', 'chant']; L.winPos = [0, 10, -270];
+  water(WY, 0x5cc4cc);
+  const foam = [];
+  const land = (x, top, z, r, o = {}) => { foam.push([x, z, r]); return island(x, top, z, r, { depth: top - WY + 2.5, ...PAL, ...o }); };
+  const dk = (x, top, z, r, o = {}) => { foam.push([x, z, r]); return deck(x, top, z, r, o); };
+  const GREENS = [[0x3fae7a, 0x58c48a], [0x4fb873, 0x7fd68a], [0x3a9d78, 0x62c97f]];
+  const pine = (x, y, z, s = 1) => { const c = GREENS[(rnd() * 3) | 0]; if (prop('pine', x, y, z, { s, rot: rnd() * 6, tint: { A: c[0], B: c[1] } })) addCol(x, y + 6 * s, z, 0.45 * s, 6 * s); else tree(x, y, z, s); };
+  const birch = (x, y, z, s = 1) => { if (prop('birch', x, y, z, { s, rot: rnd() * 6 })) addCol(x, y + 5 * s, z, 0.3 * s, 5 * s); else tree(x, y, z, s * 0.8); };
+  const SMALL = ['fern', 'daisy', 'rock_a', 'bush_berry', 'tulip', 'rock_c', 'bluebell', 'fern', 'rock_b', 'daisy'];
+  const post = (x, y, z, h = 4) => { M(cyl(0.09, 0.13, h, 7), 0x9a6a48, x, y + h / 2, z, world, 0.15); return [x, y + h, z]; };
+  const hut = (x, z, rot, roof, s = 1) => { prop('stilt_hut', x, WY + 2.2 * s, z, { s, rot, tint: { A: roof, B: COL.pink }, shadow: false }); };
+  const fanfare = (x, y, z) => { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 120)); puff(x, y + 1.5, z, [0xff9fcf, 0xffe97a, 0x9be8a8, 0x8fcfff], 30, 5, 4, 1, 1.5); };
+  const reeds = (cx, cz, r, n, y = 0) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283; if (Math.abs(Math.cos(a)) < 0.45) continue; prop(i % 4 === 3 ? 'lilypad' : 'cattail', cx + Math.cos(a) * (r + 0.7 + (i % 4 === 3 ? 1.4 : 0)), WY + (i % 4 === 3 ? 0.03 : -0.1), cz + Math.sin(a) * (r + 0.7), { s: 0.9 + rnd() * 0.4, rot: rnd() * 6, shadow: false }); } };
+
+  // ───────── 0 · Arrivée en canoë
+  land(0, 0, 0, 10, { cp: true });
+  prop('canoe', -6.6, 0, 4.6, { s: 0.95, rot: 0.6 }); prop('dock', 6.6, WY + 0.75, 7.2, { rot: -0.8 }); prop('tent', 6.4, 0, -3.4, { rot: -0.7, tint: { A: 0xffb84a, B: COL.sky }, solid: [1.5, 1.6] }); prop('signpost', -2.9, 0, -8.2, { rot: 0.2 });
+  prop('barrel', -5.6, 0, -4.2); prop('beaver', -4.2, 0, -5.6, { rot: 0.5 }); prop('log', 3.6, 0, -7.2, { rot: 0.3 });
+  pine(-8.5, 0, 0.6, 1.0); birch(8.8, 0, 0.4, 0.95); lantern(4.6, 0, -8.2, COL.gold);
+  scatter(0, 0, 0, 10, 10, SMALL, [[-6.6, 4.6, 2.6], [6.4, -3.4, 2.3], [-5.6, -4.2, 2], [3.6, -7.2, 2], [-8.5, 0.6, 1.3], [8.8, 0.4, 1.2]]); reeds(0, 0, 10, 9);
+
+  // ───────── 1 · Le pré des Ronchons en duo, puis le pont de nénuphars
+  land(0, 0, -26, 9, { cp: true });
+  birch(-6.8, 0, -22.5, 0.9); pine(7, 0, -22, 0.95); prop('log', -5.4, 0, -31.2, { rot: 1.1, s: 0.9 }); prop('barrel', 6.2, 0, -30.4); lantern(-3.2, 0, -33.4, COL.pink);
+  scatter(0, 0, -26, 9, 9, SMALL, [[-6.8, -22.5, 1.2], [7, -22, 1.3], [-5.4, -31.2, 1.8], [6.2, -30.4, 1], [0, -34, 3]]); reeds(0, -26, 9, 8);
+  const rA = ronchon(-3.2, 0, -24, 'p', 1, 3.6), rB = ronchon(3.4, 0, -28, 'p', 1, 3.6); g24_duo(rA, rB, 4.5);
+  const br1 = stepSet([[0, 0, -41], [2, 0, -49], [-2, 0, -57]], 1.9, g24_pad(1.9), 560, [0xffffff, 0xffc2e0]); let g1 = false, g1T = 0;
+
+  // ───────── 2 · Premier bassin : Pim tient la vanne orange, Lou monte sur le nénuphar ; puis l'inverse
+  dk(0, 0, -68, 6, { cp: true });
+  prop('barrel', -3.6, 0, -66); prop('crate_veg', -3.9, 0, -64.6, { rot: 0.5, s: 0.9 }); prop('beaver', 3.2, 0, -66, { rot: -0.7 }); prop('signpost', -3.4, 0, -71.6, { rot: 0.3 });
+  const B1 = g24_basin(0, -86, 10, -1.0, 4.9), raft1 = B1.addRaft(0, 0, 3, 'lily');
+  dk(0, 5, -104, 6, { cp: true, base: true });
+  prop('barrel', -3.4, 5, -102); prop('beaver', 3.4, 5, -103, { rot: 0.5 }); garland(post(-5.2, 5, -100.6), post(5.2, 5, -100.6), 7, 0.9);
+  const V1a = g24_valve(3.8, 0, -70.2, 'lueur'), V1b = g24_valve(-3.8, 5, -100.8, 'chant');
+
+  // ───────── 3 · Deuxième bassin : on VIDE l'eau, des pilotis émergent
+  const B2 = g24_basin(0, -126, 14, 1.4, 4.4);
+  [[0, -117], [3, -124.5], [-3, -132], [1.5, -139]].forEach(([px, pz]) => B2.addPile(px, pz, 2.0, 3.4));
+  const V2a = g24_valve(-3.8, 5, -107.4, 'lueur', { hold: 6, up: 0.9, down: 0.18 });
+  dk(0, 5, -152, 6, { cp: true, base: true });
+  prop('barrel', 3.4, 5, -150); prop('crate_veg', 3.8, 5, -151.4, { rot: 0.7 }); prop('beaver', -3.6, 5, -152, { rot: 0.4 }); garland(post(-5.2, 5, -148.4), post(5.2, 5, -148.4), 7, 0.9);
+  const V2b = g24_valve(3.8, 5, -147.6, 'chant', { hold: 6, up: 0.9, down: 0.18 });
+
+  // ───────── 4 · L'esplanade des gros Ronchons : un carapaçon et un duo, puis le pont de nénuphars
+  dk(0, 5, -174, 10, { cp: true, base: true });
+  prop('market_stall', -7.2, 5, -172, { rot: 1.35, tint: { A: 0xff8fc0 }, solid: [1.3, 2.6] }); prop('barrel', 7.4, 5, -176.6); prop('log', 6.6, 5, -169, { rot: 0.6, s: 0.9 }); prop('signpost', -4, 5, -181.6, { rot: 0.1 });
+  garland(post(-8, 5, -166.6, 5), post(8, 5, -166.6, 5), 9, 1.2); lantern(-3.2, 5, -181, COL.gold);
+  const rC = ronchon(-5, 5, -172, 'c', 3, 4.4), rD = ronchon(3.2, 5, -168.4, 'p', 3, 3.4), rE = ronchon(5.2, 5, -178.6, 'm', 3, 3.4); g24_duo(rD, rE, 5);
+  const br2 = stepSet([[1, 5, -189], [-1.6, 5, -196], [1, 5, -203]], 1.9, g24_pad(1.9), 640, [0xffffff, 0xffc2e0]); let g2 = false, g2T = 0;
+
+  // ───────── 5 · Troisième bassin : deux vannes à régler ENSEMBLE (orange + turquoise) pour porter le radeau
+  dk(0, 5, -214, 6, { cp: true, base: true });
+  prop('barrel', -3.6, 5, -212); prop('crate_veg', 3.8, 5, -216, { rot: 0.4 }); prop('beaver', -3.8, 5, -216.6, { rot: 0.6 });
+  const B3 = g24_basin(0, -232, 10, 3.8, 9.9), raft3 = B3.addRaft(0, 0, 3.2, 'log');
+  const V3a = g24_valve(3.8, 5, -216.4, 'lueur', { hold: 5, up: 0.7, down: 0.35 }), V3rL = g24_valve(-1.2, 3.9, -232.4, 'lueur', { hold: 5, up: 0.7, down: 0.35 }), V3rC = g24_valve(1.2, 3.9, -232.4, 'chant', { hold: 5, up: 0.7, down: 0.35 });
+  raft3.att.push({ v: V3rL, ox: -1.2, oz: -0.4 }, { v: V3rC, ox: 1.2, oz: -0.4 });
+  V3rL.g.scale.setScalar(0.85); V3rC.g.scale.setScalar(0.85);
+  dk(0, 10, -250, 6, { cp: true, base: true });
+  prop('barrel', 3.6, 10, -248); prop('beaver', -3.8, 10, -250, { rot: 0.5 }); garland(post(-5.2, 10, -246.4), post(5.2, 10, -246.4), 7, 0.9);
+  const V3d = g24_valve(-3.8, 10, -245.8, 'chant', { hold: 5, up: 0.7, down: 0.35 });
+  // petit refuge secret, accessible quand l'eau est à mi-hauteur : un castor y danse
+  dk(-13.6, 7, -232, 2.6, { base: true, posts: false }); m2_hopper('beaver', -13.2, 7, -231.6, { s: 0.9, rot: 1.2 }); prop('barrel', -14.4, 7, -233.4, { s: 0.8 }); lantern(-12.4, 7, -233.6, COL.pink);
+
+  // ───────── 6 · Le haut du barrage : le Castor Maître grognon (fuites à boucher, rondins télégraphiés)
+  const AZ = -278, AY = 10, WZ = -292.5;
+  dk(0, AY, AZ, 14, { cp: true, base: true, posts: false });
+  { const wl = new THREE.Group(); world.add(wl);   // le mur du barrage : rondins empilés
+    for (let row = 0; row < 8; row++) for (let i = 0; i < 9; i++) M(cyl(0.58, 0.58, 4.1, 9).rotateZ(Math.PI / 2), (row + i) % 2 ? 0xc98f5e : 0xa8713c, -16.5 + i * 4.1 + (row % 2) * 2, AY + 0.6 + row * 1.08, WZ, wl, 0.03);
+    for (const s of [-1, 1]) M(cyl(0.3, 0.38, 11, 8), 0x7a4f28, s * 17.5, AY + 4.5, WZ + 1.6, wl, 0.05);
+    bake(wl); }
+  const bossG = prop('beaver', 0, AY, -286, { s: 3.3, rot: 0, dyn: true, shadow: false }) || (() => { const g = new THREE.Group(); g.position.set(0, AY, -286); world.add(g); M(sphere(0.7, 14, 10), 0xa8713c, 0, 0.8, 0, g, 0.05); return g; })();
+  addCol(0, AY + 6, -286, 2.3, 6);
+  const hat = new THREE.Group(); hat.position.set(0, 1.5, 0.02); bossG.add(hat); M(cyl(0.3, 0.36, 0.2, 14), COL.gold, 0, 0, 0, hat, 0); for (let k = 0; k < 5; k++) { M(new THREE.ConeGeometry(0.07, 0.2, 6), COL.gold, Math.cos(k * 1.257) * 0.26, 0.19, Math.sin(k * 1.257) * 0.26, hat, 0); M(sphere(0.045, 6, 4), 0xff6fa0, Math.cos(k * 1.257) * 0.26, 0.32, Math.sin(k * 1.257) * 0.26, hat, 0, false); }
+  prop('barrel', -12, AY, -272); prop('barrel', 12.2, AY, -274, { s: 0.9, tint: { A: 0xffd54a } }); prop('crate_veg', 11.6, AY, -283, { rot: 0.5 }); prop('beaver', -11, AY, -283, { rot: 0.7, s: 0.9 });
+  garland(post(-12.6, AY, -266, 5), post(12.6, AY, -266, 5), 12, 1.6);
+  const leakDefs = [[-7.5, 'lueur', 0], [7.5, 'chant', 1], [-2.5, 'lueur', 2], [2.5, 'chant', 2]];
+  const leaks = leakDefs.map(([lx, type, ph]) => {
+    const col = type === 'lueur' ? 0xff8a5c : 0x35c9ba, g = new THREE.Group(); g.position.set(lx, AY + 2.4, WZ + 0.95); world.add(g);
+    M(cyl(0.62, 0.62, 0.22, 16).rotateX(Math.PI / 2), 0x2b1b3d, 0, 0, 0, g, 0, false); M(new THREE.TorusGeometry(0.78, 0.08, 6, 20), col, 0, 0, 0.05, g, 0.04);
+    const cork = new THREE.Group(); cork.position.z = 0.1; g.add(cork); M(cyl(0.55, 0.62, 0.5, 12).rotateX(Math.PI / 2), 0xd9a878, 0, 0, 0, cork, 0.04); M(sphere(0.2, 8, 6), COL.gold, 0, 0, 0.28, cork, 0.04); cork.visible = false;
+    const rg = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 6, 28), basic(col, { transparent: true, opacity: 0.3, depthWrite: false })); rg.position.z = 0.15; g.add(rg);
+    const pud = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24), basic(0x58c8dc, { transparent: true, opacity: 0.55, depthWrite: false })); pud.rotation.x = -Math.PI / 2; pud.position.set(lx, AY + 0.04, WZ + 4.6); world.add(pud); pud.visible = false;
+    const l = { x: lx, y: AY + 2.4, z: WZ + 0.95, type, ph, g, cork, rg, pud, plugged: false, active: false, spr: 0 };
+    l.t = grower(type, lx, WZ + 0.95, -500, -500, 0, 0, { noCol: true, quiet: true, hold: ph === 2 ? 6 : 1.6, up: 0.7, down: ph === 2 ? 0.5 : 0.7, draw: (e, top, fed) => { rg.material.opacity = l.active ? 0.25 + e * 0.7 : 0; rg.scale.setScalar(1 + e * 0.15 + (fed ? Math.sin(time * 14) * 0.03 : 0)); } });
+    return l;
+  });
+  // rondins lancés : 3 bandes de télégraphie + 3 rondins réutilisables
+  const strips = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(34, 3.2), basic(0xff5a3a, { transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(0, AY + 0.05, -274.5); m.visible = false; world.add(m); return m; });
+  const logs = [0, 1, 2].map(() => { const g = new THREE.Group(); world.add(g); M(cyl(0.72, 0.72, 2.2, 14).rotateX(Math.PI / 2), 0xa8713c, 0, 0, 0, g, 0.04); for (const s of [-1, 1]) M(cyl(0.66, 0.66, 0.05, 14).rotateX(Math.PI / 2), 0xe9c08e, 0, 0, s * 1.11, g, 0, false); M(cyl(0.74, 0.74, 0.14, 14).rotateX(Math.PI / 2), 0x7a4f28, 0, 0, 0.3, g, 0, false); bake(g); g.visible = false; return g; });
+  const atk = [0, 1, 2].map((i) => ({ i, busy: false, x: 0, t: 0, tel: 1.5, fired: false, z: -285, strip: strips[i], g: logs[i] }));
+  let phase = 0, phWait = 0, cd = 2, bossH = 0, goalK = 0, winE = 0, boom1 = 0;
+  const star = makeStar(world, 0, AY + 1, -266);
+  const resetAtk = () => { for (const a of atk) { a.busy = false; a.fired = false; a.strip.visible = false; a.g.visible = false; } cd = 2; };
+
+  // ───────── fond de décor, lucioles, petites vies
+  [[3, 1.5, 3], [-5, 1.5, -4], [-4, 1.5, -24], [5, 1.5, -30], [0, 1.6, -41], [2, 1.6, -49], [-2, 1.6, -57], [0, 2.8, -86], [0, 6.6, -89], [-3, 6.5, -104], [4, 6.5, -108],
+   [0, 4.9, -117], [3, 4.9, -124.5], [-3, 4.9, -132], [1.5, 4.9, -139], [-3, 6.5, -152], [5, 6.5, -174], [-6, 6.5, -178], [0, 6.6, -189], [1, 6.6, -203], [2, 6.5, -214], [0, 8.6, -232],
+   [-13, 8.6, -231], [-14.4, 8.6, -233], [-12.4, 8.6, -234], [0, 11.5, -250], [-9, 11.5, -270], [9, 11.5, -270], [0, 11.5, -264]].forEach(p => firefly(...p));
+  [[3, 1.5, -2], [-3, 1.6, -45], [4, 6.5, -104], [-4, 6.5, -176], [3, 11.5, -252], [-5, 11.5, -272]].forEach(([x, y, z], i) => butterfly(x, y, z, [0xffffff, COL.gold, COL.pink, 0xffb07a][i % 4]));
+  [[14, -30], [-14, -62], [15, -112], [-15, -150], [14, -188], [-14, -230], [15, -262]].forEach(([x, z], i) => { prop(i % 3 ? 'lilypad' : 'duck', x, WY + (i % 3 ? 0.03 : 0.05), z, { s: 1 + (i % 2) * 0.3, rot: i }); prop('cattail', x + 1.6, WY - 0.1, z + 1.2, { shadow: false }); });
+  hut(-19, -60, 1.2, 0xf2b05c); hut(18.5, -95, -1.3, 0xff8fa8, 0.9); hut(-20, -140, 1.5, 0x8fd0ff, 0.9); hut(19, -190, -1.4, 0xb48cff); hut(-19, -240, 1.3, 0xf2b05c);
+  { const cl = m2_valley({ WY, z0: 34, z1: -340, base: (z) => z > -95 ? 0 : z > -235 ? 5 : 10, x0: 37, PAL, grass: [0x93d977, 0x9bdc7a, 0x86cf73], puff: 'tree_puff_c', fallEvery: 3, seed: 5 });
+    m2_fish(WY, foam.concat(cl.map(c => [c.x, c.z, c.r])), [0xffb84a, 0xff9a4a, 0x8fd0ff]);
+    const far = new THREE.Group(); world.add(far);
+    const hill = toonOwn(0xb7dc9a, { fog: false }), hill2 = toonOwn(0xa0cf9c, { fog: false }), mount = toonOwn(0xb9a8e0, { fog: false }), snow = toonOwn(0xffe9d6, { fog: false });
+    for (let i = 0; i < 14; i++) { const sd = i % 2 ? 1 : -1, z = 80 - (i >> 1) * 62 + rnd() * 20, s = 50 + rnd() * 30; M(sphere(1, 14, 10), i % 3 ? hill : hill2, sd * (125 + rnd() * 40), WY - s * 0.25, z, far, 0, false).scale.set(s * 1.5, s * (0.7 + rnd() * 0.4), s * 1.5); }
+    for (let i = 0; i < 9; i++) { const x = -260 + i * 65 + rnd() * 25, z = -600 - rnd() * 60, h = 130 + rnd() * 90, r = 80 + rnd() * 30; M(new THREE.ConeGeometry(r, h, 7), mount, x, WY + h / 2 - 8, z, far, 0, false).rotation.y = rnd() * 3; M(new THREE.ConeGeometry(r * 0.34, h * 0.34, 7), snow, x, WY + h * 0.83 - 7.5, z, far, 0, false); }
+    bake(far);
+    const N = 48, im = new THREE.InstancedMesh(sphere(1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), N), d = new THREE.Object3D(), cc = [0xffe3cf, 0xffd2c0, 0xfff1e0];
+    for (let i = 0; i < N; i++) { const c = i >> 2; d.position.set(-220 + (c * 97) % 440 + (i % 4) * 9, 64 + (c * 13) % 50 + (i % 2) * 4, 60 - (c * 61) % 520 + (i % 3) * 5); const s = 9 + rnd() * 9; d.scale.set(s * 1.6, s * 0.5, s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, tmpC.set(cc[c % 3])); }
+    im.frustumCulled = false; world.add(im);
+    const sd = glow(0xffc070, 260, 0.9); sd.position.set(-60, 95, -600); world.add(sd); const sc = glow(0xfff3d0, 90, 1); sc.position.copy(sd.position); world.add(sc); }
+  m2_skyRamp([0x4f7fe0, 0xffc890, 0xffe6bf, 0xffc890, 0xffd6a8, 2.5, 0xfff1e2], [0x5a62c8, 0xffa08c, 0xffd2ac, 0xf0b096, 0xffa070, 2.3, 0xffe2d4], -60, -280);
+  m2_bunting([-7, 3.4, -66], [7, 3.4, -66], 10, 0.7); m2_bunting([-9, 8.6, -172], [9, 8.6, -172], 10, 0.8);
+
+  // ───────── indices selon l'étape
+  L.hintFn = () => {
+    const z = m2_P().z;
+    if (phase < 3 && z < -262) return ['Le Castor Maître est grognon, le barrage fuit ! Pim tient son pouvoir sur la fuite orange ; les traits rouges annoncent les rondins.',
+      'Deuxième fuite, côté turquoise : à Lou de la boucher. Sautez par-dessus les rondins, ou écartez-vous.',
+      'Dernières fuites : tenez l\'orange ET la turquoise pleines en même temps. L\'un commence, l\'autre finit.'][phase];
+    if (phase >= 3) return 'Le Castor Maître est ravi ! Rejoignez le cercle lumineux tous les deux.';
+    if (z < -208) return 'Radeau : une vanne orange et une turquoise doivent être tenues ENSEMBLE. Un héros monte dessus et tient celle du radeau, l\'autre celle de la rive.';
+    if (z < -183 && !g2) return 'Gros Ronchons ! Le carapaçon : sautez dessus puis tapez. Le duo : calmez les deux presque ensemble. Le pont de nénuphars suivra.';
+    if (z < -158) return 'Un duo, un carapaçon : calmez-les tous pour déployer le pont de nénuphars vers le dernier bassin.';
+    if (z < -108) return 'Ici, on vide le bassin : tenez la vanne, des pilotis émergent. Un héros vide, l\'autre traverse. Puis on inverse.';
+    if (z < -62) return 'Vanne orange : Pim tient son pouvoir, l\'eau monte et porte le nénuphar de Lou. Puis Lou tient la vanne turquoise pour Pim.';
+    if (z < -12 && !g1) return 'Deux Ronchons liés par un fil doré : calmez-les presque en même temps, un chacun, sinon le premier se réveille.';
+    if (z < -12) return 'Le pont de nénuphars est déployé. Direction le Grand Barrage, les castors comptent sur vous !';
+    return 'Bienvenue aux Chutes du Grand Barrage ! Les vannes des castors sont coincées : réglez-les à deux, un héros tient, l\'autre passe.';
+  };
+
+  // ───────── retour en arrière : vannes, bassins, ponts, boss
+  const allT = [V1a, V1b, V2a, V2b, V3a, V3rL, V3rC, V3d].map(v => v.t).concat(leaks.map(l => l.t));
+  const applyBasins = () => {
+    B1.set(Math.max(V1a.t.charge, V1b.t.charge)); B2.set(1 - Math.max(V2a.t.charge, V2b.t.charge)); B3.set((Math.max(V3a.t.charge, V3rL.t.charge) + Math.max(V3rC.t.charge, V3d.t.charge)) / 2);
+  };
+  const applyLeaks = () => leaks.forEach(l => { l.active = !l.plugged && l.ph === phase && phWait <= 0 && phase < 3; l.cork.visible = l.plugged; l.pud.visible = l.active || (!l.plugged && false); l.t.y0 = l.t.y1 = l.active ? l.y : -500; });
+  L.snap = () => ({ t: allT.map(t => [t.charge, t.hold]), g1, g1T, g2, g2T, phase, pl: leaks.map(l => l.plugged), goalK, winE });
+  L.restore = (v) => {
+    allT.forEach((t, i) => { t.charge = v.t[i][0]; t.hold = v.t[i][1]; t.fed = false; t.full = false; });
+    g1 = v.g1; g1T = v.g1T; g2 = v.g2; g2T = v.g2T; showSteps(br1, g1T); showSteps(br2, g2T);
+    phase = v.phase; phWait = 0; leaks.forEach((l, i) => { l.plugged = v.pl[i]; }); goalK = v.goalK; winE = v.winE; bossH = 0; resetAtk(); applyLeaks(); applyBasins();
+  };
+
+  L.update = (dt) => {
+    // ponts de nénuphars : déployés dès que les Ronchons de la zone ont retrouvé le sourire
+    if (!g1 && zoneCalm(1)) { g1 = true; fanfare(0, 0, -49); } g1T = approach(g1T, g1 ? 1 : 0, dt * 0.5); showSteps(br1, g1T);
+    if (!g2 && zoneCalm(3)) { g2 = true; fanfare(0, 5, -196); } g2T = approach(g2T, g2 ? 1 : 0, dt * 0.5); showSteps(br2, g2T);
+    // bassins : le niveau suit les vannes tenues
+    applyBasins(); for (const B of [B1, B2, B3]) B.kill(dt);
+    for (const l of leaks) l.pud.visible = l.active;
+
+    // le Castor Maître : phases, fuites, rondins
+    phWait = Math.max(0, phWait - dt);
+    for (const l of leaks) { l.active = !l.plugged && l.ph === phase && phWait <= 0 && phase < 3; l.t.y0 = l.t.y1 = l.active ? l.y : -500; if (l.plugged) { l.t.charge = 1; l.t.hold = 99; } else if (!l.active) { l.t.charge = 0; l.t.hold = 0; } }
+    const plug = (l) => { l.plugged = true; l.t.charge = 1; l.t.hold = 99; l.cork.visible = true; l.cork.scale.setScalar(1.6); puff(l.x, l.y, l.z + 1, [0xffffff, 0xbfeaff, COL.gold], 20, 5, 4, 0.8, 1.4); ring(l.x, l.y, l.z + 1, 0xffffff, 3.5, 0.5); snd(330, 0.14, 'triangle', 0.07, 2); setTimeout(() => snd(660, 0.2, 'sine', 0.06, 1.4), 90); };
+    if (phase < 3 && phWait <= 0) {
+      const cur = leaks.filter(l => l.ph === phase);
+      if (phase < 2 ? cur[0].t.charge > 0.97 : cur.every(l => l.t.charge > 0.97)) { cur.forEach(plug); phase++; phWait = 2.4; resetAtkSoft(); L.cpS = cpSnap(L.cpG); if (phase === 3) { fanfare(0, AY, -280); fxConfetti(0, AY + 5, -286, 50, 6); } else { [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, 0.25, 'sine', 0.07), i * 110)); } }
+    }
+    for (const l of leaks) { if (l.cork.scale.x > 1) l.cork.scale.setScalar(Math.max(1, l.cork.scale.x - dt * 2)); l.spr -= dt;
+      if (l.active) { l.pud.scale.setScalar(0.8 + Math.sin(time * 3 + l.x) * 0.05 + l.t.charge * -0.25); if (l.spr <= 0) { l.spr = 0.025; fxSpark(l.x + (Math.random() - 0.5) * 0.5, l.y + (Math.random() - 0.5) * 0.4, l.z + 0.4, (Math.random() - 0.5) * 0.8, 2.6 + Math.random() * 1.4, 5.5 + Math.random() * 1.5, Math.random() < 0.5 ? 0xbfeaff : 0xffffff, 0.34, 0.9, 0, 9, 0); } } }
+    // lancers de rondins
+    cd -= dt;
+    if (phase < 3 && phWait <= 0 && cd <= 0 && atk.every(a => !a.busy) && players.some(p => !p.down && p.pos.z < -255)) {
+      const n = phase + 1, zs = []; const idle = mode === 'solo' ? players[1 - active] : null;
+      for (let tries = 0; zs.length < n && tries < 40; tries++) { const zz = -283 + Math.random() * 16; if (zs.some(q => Math.abs(q - zz) < 5.2)) continue; if (idle && !idle.down && idle.pos.z < -255 && Math.abs(idle.pos.z - zz) < 2.4) continue; zs.push(zz); }
+      zs.forEach((zz, i) => { const a = atk[i]; a.busy = true; a.fired = false; a.lz = zz; a.dir = Math.random() < 0.5 ? 1 : -1; a.t = 0; a.tel = 1.5 - phase * 0.18; a.x = -a.dir * 17; a.strip.position.z = zz; a.strip.visible = true; });
+      cd = 3.3 - phase * 0.25 + 1.5; snd(150, 0.4, 'sawtooth', 0.04, 0.6);
+    }
+    bossH = approach(bossH, atk.some(a => a.busy && !a.fired) ? 1 : 0, dt * 3);
+    for (const a of atk) { if (!a.busy) continue; a.t += dt;
+      if (!a.fired) { a.strip.material.opacity = 0.18 + 0.32 * (0.5 + 0.5 * Math.sin(a.t * (10 + a.t * 6))); if (a.t >= a.tel) { a.fired = true; a.strip.visible = false; a.g.visible = true; a.g.position.set(a.x, AY + 0.72, a.lz); snd(120, 0.3, 'square', 0.05, 0.5); shake(0.08); puff(a.x, AY + 1, a.lz, [0xe9c08e, 0xffffff], 8, 3, 2, 0.5, 1.1); } }
+      else { a.x += a.dir * dt * 11; a.g.position.x = a.x; a.g.rotation.z -= a.dir * dt * 11 / 0.72;
+        for (const p of players) if (!p.down && p.inv <= 0 && Math.abs(p.pos.z - a.lz) < 1.55 && Math.abs(p.pos.x - a.x) < 1.0 && p.pos.y < AY + 0.95) { p.vel.set(a.dir * 6, 6.5, 0); p.grounded = false; p.ground = null; p.knock = 0.3; p.dashT = 0; puff(p.pos.x, p.pos.y + 0.8, p.pos.z, [0xe9c08e, 0xffffff], 12, 4, 3, 0.5, 1.2); snd(180, 0.2, 'square', 0.06, 0.5); damage(p); }
+        if (Math.abs(a.x) > 17.5) { a.busy = false; a.g.visible = false; } } }
+    // le Castor Maître : grogne, se penche avant le lancer ; ravi à la fin
+    { const happy = phase >= 3, wob = Math.sin(time * (happy ? 6 : 14)); bossG.rotation.x = -bossH * 0.35 + (bossH > 0 ? 0 : 0); bossG.rotation.z = happy ? Math.sin(time * 3) * 0.08 : wob * 0.025 * (1 + phase); bossG.position.y = AY + (happy ? Math.max(0, Math.sin(time * 5)) * 0.9 : 0);
+      if (happy && Math.random() < dt * 4) fxSparkle(0, AY + 5.5, -286, [0xff9fcf, 0xffe97a, 0x9be8a8], 2, 2, 0.8, 1.2); }
+    // arrivée
+    goalK = approach(goalK, phase >= 3 ? 1 : 0, dt);
+    if (!L.done && phase >= 3 && atGoal(0, AY, -268, 3.1)) { L.done = true; L.winText = 'Plus une fuite : le Castor Maître du Barrage est ravi, et la rivière coule enfin en chantant. La Vallée des Rivières est sauvée !'; snd(523, 0.5, 'sine', 0.08, 2); setTimeout(() => snd(784, 0.6, 'sine', 0.08, 1.5), 250); }
+    winE = approach(winE, L.done ? 1 : 0, dt * 0.6); const e = smooth(winE);
+    star.scale.setScalar(0.01 + e * 0.99); star.position.y = AY + 1 + e * 3 + Math.sin(time * 2) * 0.15 * e; star.rotation.y = time * 1.5;
+  };
+  function resetAtkSoft() { for (const a of atk) { if (a.busy && !a.fired) { a.busy = false; a.strip.visible = false; } } cd = 3; }
+  applyLeaks();
+
+  // ───────── test automatique
+  const W = (T, ms) => T.attendre(ms);
+  const hold = async (T, i, x, y, z, pred, ms = 6000) => { await T.perso(i); T.tp(i, x, y, z); await W(T, 300); T.tenir('KeyF'); const ok = await T.jusqua(pred, ms); return ok; };
+  const strikeCalm = async (T, es) => {
+    for (let r = 0; r < (es[0] === rD ? 3 : 14) && es.some(e => !e.calm); r++) for (const [i, e] of [[0, es[0]], [1, es[1]]]) { if (!e || e.calm) continue; await T.aller(i, e.x, e.z + 1.3, 2500); await T.touche('KeyG', 120); await W(T, 420); }
+  };
+  L.solution = [
+    { nom: 'Le duo de Ronchons', jouer: async (T) => { for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, 0, -20); } await W(T, 300); await strikeCalm(T, [rA, rB]); if (!(rA.calm && rB.calm)) T.calmer(); await T.jusqua(() => g1T > 0.98, 6000); },
+      ok: () => rA.calm && rB.calm && g1T > 0.98 },
+    { nom: 'Premier bassin (Pim tient, Lou monte ; Lou tient, Pim monte)', jouer: async (T) => {
+        await T.perso(1); T.tp(1, 0, B1.level + 0.4, -86); await W(T, 400); T.tp(0, 3, 0, -69); await T.perso(0); await W(T, 300);
+        T.tenir('KeyF'); await T.jusqua(() => B1.level > 4.7, 7000); await T.perso(1); await W(T, 200); T.lacher('KeyF'); await W(T, 300);
+        T.tp(1, 0, 5, -100); await W(T, 400); T.tp(0, 3, 0, -69); await T.perso(0); T.lacher('KeyF'); await W(T, 200); await T.jusqua(() => B1.level < -0.5, 9000); T.tp(0, 0, B1.level + 0.4, -86); await W(T, 500);
+        await T.perso(1); T.tp(1, -3, 5, -99.5); await W(T, 300); T.tenir('KeyF'); await T.jusqua(() => B1.level > 4.7, 7000); T.lacher('KeyF'); await T.perso(0); await W(T, 200); T.tp(0, 0, 5, -100); await W(T, 500); },
+      ok: () => players.every(p => p.pos.z < -97 && p.pos.y > 4.5) },
+    { nom: 'Deuxième bassin (on vide, on traverse, on inverse)', jouer: async (T) => {
+        await T.perso(0); T.tp(0, -3, 5, -106); T.tp(1, 3, 5, -104); await W(T, 300); T.tenir('KeyF'); await T.jusqua(() => B2.level < 3.0, 7000);
+        await T.perso(1); await W(T, 200); for (const [x, z] of [[0, -117], [3, -124.5], [-3, -132], [1.5, -139]]) { T.tp(1, x, 3.5, z); await W(T, 350); } T.tp(1, 3, 5, -149); await W(T, 400);
+        T.lacher('KeyF'); await T.jusqua(() => B2.level > 4.2, 20000);
+        await T.perso(1); T.tp(1, 3, 5, -147); await W(T, 300); T.tenir('KeyF'); await T.jusqua(() => B2.level < 3.0, 7000);
+        await T.perso(0); for (const [x, z] of [[0, -117], [3, -124.5], [-3, -132], [1.5, -139]]) { T.tp(0, x, 3.5, z); await W(T, 350); } T.tp(0, 0, 5, -150); await W(T, 400); T.lacher('KeyF'); },
+      ok: () => players.every(p => p.pos.z < -143 && p.pos.y > 4.5) },
+    { nom: 'Gros Ronchons et pont de nénuphars', jouer: async (T) => { for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, 5, -166); } await W(T, 300); await strikeCalm(T, [rD, rE]); T.calmer(); await T.jusqua(() => g2T > 0.98, 6000); },
+      ok: () => g2T > 0.98 },
+    { nom: 'Troisième bassin (deux vannes ensemble)', jouer: async (T) => {
+        for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, 5, -211); } await W(T, 300);
+        await T.perso(1); T.tp(1, 0, B3.level + 0.4, -231); await W(T, 400); await T.perso(0); T.tp(0, 3.2, 5, -214); await W(T, 300);
+        T.tenir('KeyF'); await T.jusqua(() => V3a.t.charge > 0.9, 5000); await T.perso(1); await W(T, 250); T.tenir('KeyF');
+        await T.jusqua(() => B3.level > 9.7, 9000); T.lacher('KeyF'); T.tp(1, 0, 10, -247); await W(T, 400);
+        await T.perso(1); T.lacher('KeyF'); await T.perso(0); T.lacher('KeyF'); await W(T, 300); await T.jusqua(() => B3.level < 4.5, 12000);
+        await T.perso(1); T.tp(1, -3.8, 10, -243.5); await W(T, 200); T.tenir('KeyF'); await W(T, 400); await T.perso(0); T.tp(0, 0, B3.level + 0.4, -231); await W(T, 300); T.tenir('KeyF');
+        await T.jusqua(() => B3.level > 9.7, 9000); T.tp(0, 0, 10, -248); await W(T, 400); T.lacher('KeyF'); await T.perso(1); T.lacher('KeyF'); await W(T, 300); },
+      ok: () => players.every(p => p.pos.z < -243 && p.pos.y > 9.5) },
+    { nom: 'Le Castor Maître : trois fuites à boucher', jouer: async (T) => {
+        for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, AY, -266); } await W(T, 500); const inv = setInterval(() => T.p.forEach(p => { p.inv = 30; }), 300);
+        await T.perso(0); T.tp(0, -7.5, AY, -283.5); await W(T, 300); await T.jusqua(() => !leaks[0].active || leaks[0].active, 100); T.tenir('KeyF'); await T.jusqua(() => phase >= 1, 8000); T.lacher('KeyF');
+        await T.perso(1); T.tp(1, 7.5, AY, -283.5); await T.jusqua(() => leaks[1].active, 6000); T.tenir('KeyF'); await T.jusqua(() => phase >= 2, 8000); T.lacher('KeyF');
+        await T.jusqua(() => leaks[2].active, 6000); await T.perso(0); T.tp(0, -2.5, AY, -283.5); T.tenir('KeyF'); await T.jusqua(() => leaks[2].t.charge > 0.9, 4000); await T.perso(1); T.tp(1, 2.5, AY, -283.5); await W(T, 150); T.tenir('KeyF'); await T.jusqua(() => phase >= 3, 8000); T.lacher('KeyF'); await T.perso(0); T.lacher('KeyF'); clearInterval(inv); },
+      ok: () => phase >= 3 },
+    { nom: 'Arrivée', jouer: async (T) => { T.tp(0, -1, AY, -266); T.tp(1, 1, AY, -266); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 2-4 : fin ── */
+/* ── NIVEAU 4-4 : début ── */
+/* ============================================================
+   NIVEAU 4-4 — Le Phare de la Comète Grognon  (monde 4, La Mer des Étoiles · pouvoirs : Lampion / Mélodie)
+   Mécanique nouvelle : LA GRAVITÉ DES ASTRES.
+     - Lune légère (cylindre bleu pâle) : on y saute presque trois fois plus haut et on y tombe lentement.
+     - Lune attractive (petite lune entourée d'un anneau) : en l'air, on est attiré vers elle ; on atterrit dessus.
+     - Certaines lunes légères ne s'éveillent que si Pim maintient le Lampion sur une lanterne.
+   Ennemis : Ronchons blindés (carapace d'étoiles, copie de 4-3) et Ronchons tireurs.
+   Fin de monde : la Comète Grognon en haut du phare, 3 phases, jamais détruite (elle se calme et repart en traînée scintillante).
+   ============================================================ */
+
+function g44_armor(e) {
+  const g = new THREE.Group(); g.position.y = 0.74; e.g.add(g);
+  const mat = toonOwn(0x9fb8ff, { emissive: 0x6f8cff, emissiveIntensity: 0.5, transparent: true, opacity: 0.55, depthWrite: false });
+  M(new THREE.SphereGeometry(0.95, 18, 12), mat, 0, 0, 0, g, 0, false);
+  const st = [];
+  for (let i = 0; i < 10; i++) {
+    const yy = 0.9 - i * 0.19, rr = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * 2.4;
+    const o = new THREE.OctahedronGeometry(0.17).scale(1, 1.6, 1); o.translate(Math.cos(a) * rr, yy * 0.98, Math.sin(a) * rr); st.push(o);
+  }
+  M(mergeGeometries(st.map(q => q.toNonIndexed())), toonOwn(0xffe08a, { emissive: 0xffc850, emissiveIntensity: 0.7 }), 0, 0, 0, g, 0, false);
+  e.g44 = { on: true, g, mat, cd: [0, 0], hit: [-9, -9], pw: 0 };
+  (L.g44armored || (L.g44armored = [])).push(e);
+  return e;
+}
+function g44_break(e) {
+  const A = e.g44; if (!A || !A.on) return; A.on = false; A.g.visible = false; A.pw = 0;
+  [880, 1175, 1568].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sine', 0.06, 0.8), i * 70)); snd(220, 0.25, 'square', 0.05, 0.5);
+  puff(e.x, e.y + e.h * 0.7, e.z, [0xffe08a, 0x9fb8ff, 0xffffff], 22, 5, 3, 0.7, 1.2); ring(e.x, e.y + 0.3, e.z, 0x9fb8ff, 4, 0.5); fxStars(e.x, e.y + e.h, e.z, 8, [0xffe08a, 0xffffff]);
+  e.stun = 0.5; e.sq = 1;
+}
+/** Un coup sur un Ronchon blindé est annulé tant que la carapace tient (sauf coup des deux héros à moins d'une seconde). */
+function g44_patch() {
+  if (hurt.g44) return; const h0 = hurt;
+  hurt = function (e, p, stomp) {
+    const A = e.g44; if (!A || !A.on || e.calm) return h0(e, p, stomp);
+    if (A.cd[p.id] > 0) return; A.cd[p.id] = 0.35; A.hit[p.id] = time;
+    if (Math.abs(A.hit[0] - A.hit[1]) < 1) { g44_break(e); return; }
+    snd(1500, 0.08, 'square', 0.04, 0.8); snd(190, 0.14, 'triangle', 0.05, 0.7); puff(e.x, e.y + e.h * 0.8, e.z, [0xffffff, 0xbfd0ff], 8, 4, 2, 0.35, 0.9);
+    if (!stomp) { const dx = e.x - p.pos.x, dz = e.z - p.pos.z, d = Math.hypot(dx, dz) || 1; p.vel.x = -dx / d * 7; p.vel.z = -dz / d * 7; p.knock = 0.2; }
+  };
+  hurt.g44 = 1;
+}
+
+function buildLevel4d() {
+  g44_patch(); L.g44armored = [];
+  const SEA = -14, TZ = -228, RS = 18, G0 = L.grav ?? 1;
+  // ───────── la spirale du phare (calculée d'abord : on a besoin de la hauteur du sommet)
+  const spec = { 2: [0.5, 1.9, 2.2], 5: [0.58, 2.2, 2.0], 8: [0.6, 2.3, 1.9], 12: [0.5, 2.9, 2.2], 13: [0.62, 2.4, 1.9] };
+  const BIG = { 3: 1, 7: 1, 10: 1, 14: 1 }, GATE = 11, NS = 17, spiral = [];
+  { let a = 0, y = 21; for (let k = 0; k < NS; k++) { const sp = spec[k] || [0.5, 1.6, 2.4]; if (k) { a += sp[0]; y += sp[1]; } spiral.push({ k, a, y, x: Math.sin(a) * RS, z: TZ + Math.cos(a) * RS, r: BIG[k] ? 4.2 : sp[2] }); } }
+  const YT = spiral[NS - 1].y + 1.7, GX = 0, GZ = TZ + 8;
+  L.powers = ['lueur', 'chant']; L.winPos = [GX, YT, GZ];
+  starSea(SEA);
+  const m4 = m4_begin({ seed: 44, dust: 0xffe0c8 });
+  const TOP = m4.A.ground, SIDE = toonTex(0x6e66c0, strataTex), DEEP = toonTex(0x4a4296, strataTex), LILA = toonOwn(0x7f86d8, { emissive: 0x6f7cf0, emissiveIntensity: 0.22 });
+  const GOLD = toonOwn(0xffd98a, { emissive: 0xffb84a, emissiveIntensity: 0.35 }), GEM = toonOwn(0xc9b8ff, { emissive: 0xa890ff, emissiveIntensity: 0.6 });
+  const SG = new THREE.Group(); world.add(SG);
+  const disc = (x, top, z, r, o = {}) => {
+    M(m4_uvXZ(cyl(r, r * 0.95, 0.7, 36)), TOP, x, top - 0.35, z, SG, 0.008);
+    M(new THREE.TorusGeometry(r * 0.99, 0.12, 6, 36).rotateX(Math.PI / 2), GOLD, x, top - 0.02, z, SG, 0, false);
+    if (r > 3) M(new THREE.RingGeometry(r * 0.56, r * 0.62, 36).rotateX(-Math.PI / 2), LILA, x, top + 0.015, z, SG, 0, false);
+    M(cyl(r * 0.95, r * 0.5, 1.5, 20), SIDE, x, top - 1.45, z, SG, 0.01); M(new THREE.ConeGeometry(r * 0.5, r * 1.0, 8).rotateX(Math.PI), DEEP, x, top - 2.2 - r * 0.5, z, SG, 0.02);
+    if (r > 6) for (let i = 0; i < 3; i++) { const a = rnd() * 6.283, d = r * 0.5; M(new THREE.OctahedronGeometry(0.5), GEM, x + Math.cos(a) * d, top - 3 - rnd() * r * 0.3, z + Math.sin(a) * d, SG, 0.06).scale.set(0.6, 1.6 + rnd(), 0.6); }
+    return addCol(x, top, z, r, 3, { cp: !!o.cp });
+  };
+  const gemProp = (x, y, z, s, c) => prop('crystal_cluster', x, y, z, { s, rot: rnd() * 6, tint: { glow: c } });
+  const fanfare = (x, y, z) => { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 120)); puff(x, y + 1.5, z, [0xff9fcf, 0xffe97a, 0xc9b8ff, 0x8fcfff], 30, 5, 4, 1, 1.5); };
+  let quiet = false;
+
+  // ───────── gravité : lunes légères et lunes attractives
+  const lows = [], pulls = [];
+  const lowMoon = (x, z, r, y0, y1, on) => {
+    const h = y1 - y0, z0 = { x, z, r, y0, y1, on, k: on ? 0 : 1 };
+    z0.mat = addMat(0x9fe8ff, 0.1); const cy = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28, 1, true), z0.mat); cy.position.set(x, y0 + h / 2, z); world.add(cy);
+    z0.rm = addMat(0xd8f6ff, 0.5); const rg = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 6, 36).rotateX(Math.PI / 2), z0.rm); rg.position.set(x, y0 + 0.15, z); world.add(rg);
+    z0.moon = M(sphere(0.9, 14, 10), toonOwn(0xdff2ff, { emissive: 0x9fe0ff, emissiveIntensity: 0.7 }), x, y1 - 1.2, z, world, 0, false);
+    z0.halo = glow(0x9fe8ff, 5, 0.4); z0.halo.position.set(x, y1 - 1.2, z); world.add(z0.halo);
+    lows.push(z0); return z0;
+  };
+  const pullMoon = (x, y, z, r, Rz) => {
+    const mm = { x, y, z, cy: y + r * 0.62, R: Rz, r, base: y };
+    mm.body = M(sphere(r, 20, 14), toonOwn(0xcdb8ff, { emissive: 0x8f7cff, emissiveIntensity: 0.4 }), x, y, z, world, 0.02);
+    for (let i = 0; i < 4; i++) { const a = i * 1.7; M(sphere(r * 0.22, 8, 6), toonOwn(0xa890e8), x + Math.cos(a) * r * 0.62, y + r * 0.55, z + Math.sin(a) * r * 0.62, world, 0, false).scale.y = 0.35; }
+    mm.rm = addMat(0xcdb8ff, 0.5); mm.rg = new THREE.Mesh(new THREE.TorusGeometry(Rz, 0.07, 6, 48).rotateX(Math.PI / 2), mm.rm); mm.rg.position.set(x, y + r * 0.6, z); world.add(mm.rg);
+    mm.rm2 = addMat(0xcdb8ff, 0.4); mm.rg2 = new THREE.Mesh(new THREE.TorusGeometry(Rz, 0.05, 6, 48).rotateX(Math.PI / 2), mm.rm2); mm.rg2.position.copy(mm.rg.position); world.add(mm.rg2);
+    mm.halo = glow(0xb8a0ff, r * 4.5, 0.4); mm.halo.position.set(x, y + r * 0.6, z); world.add(mm.halo);
+    addCol(x, y + r * 0.62, z, r * 0.82, r * 1.4, {});
+    pulls.push(mm); return mm;
+  };
+  L.playerHook = (p, inp, dt) => {
+    let g = G0;
+    if (!p.down && p.bubble <= 0) {
+      for (const z of lows) if (z.k > 0.5 && p.pos.y > z.y0 - 0.6 && p.pos.y < z.y1 && Math.hypot(p.pos.x - z.x, p.pos.z - z.z) < z.r) { g = G0 * 0.14; if (Math.random() < dt * 6) puff(p.pos.x, p.pos.y + 0.2, p.pos.z, [0xbfeaff, 0xffffff], 1, 0.4, 2, 0.6, 0.8, -3); }
+      if (!p.grounded) for (const m of pulls) {
+        const dx = m.x - p.pos.x, dy = m.cy + 0.9 - p.pos.y, dz = m.z - p.pos.z, d = Math.hypot(dx, dy, dz);
+        if (d < m.R && d > 1.2 && p.pos.z > m.z - 1.2) { const v = 10 * (1 - d / m.R * 0.4); p.pos.x += dx / d * v * dt; p.pos.z += dz / d * v * dt; if (dy > 0) p.pos.y += dy / d * v * 0.9 * dt; if (Math.random() < dt * 8) fxSpark(p.pos.x, p.pos.y + 0.8, p.pos.z, dx / d * 3, dy / d * 3, dz / d * 3, 0xcdb8ff, 0.18, 0.3, 0, 0, 0); }
+      }
+    }
+    L.grav = g;
+  };
+  const gravUpd = (t, dt) => {
+    for (const z of lows) {
+      const want = z.on ? (z.on() ? 1 : 0) : 1; z.k = approach(z.k, want, dt * 2.5);
+      z.mat.opacity = 0.03 + z.k * (0.1 + Math.sin(t * 2 + z.x) * 0.03); z.rm.opacity = 0.15 + z.k * 0.5; z.halo.material.opacity = 0.1 + z.k * 0.35; z.moon.position.y = z.y1 - 1.2 + Math.sin(t * 1.5 + z.z) * 0.3; z.halo.position.y = z.moon.position.y;
+      if (z.k > 0.5 && Math.random() < dt * 6) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * z.r; puff(z.x + Math.cos(a) * d, z.y0 + rnd() * 4, z.z + Math.sin(a) * d, [0xbfeaff, 0xffffff], 1, 0.2, 2.6, 1.3, 0.8, -2); }
+    }
+    for (const m of pulls) { m.rg.scale.setScalar(1 - ((t * 0.5) % 1) * 0.3); m.rm.opacity = 0.15 + ((t * 0.5) % 1) * 0.45; m.rg2.scale.setScalar(0.85 - ((t * 0.5 + 0.5) % 1) * 0.3); m.rm2.opacity = 0.15 + ((t * 0.5 + 0.5) % 1) * 0.4; m.body.position.y = m.base + Math.sin(t * 1.2 + m.x) * 0.15; }
+  };
+
+  // ───────── 0 · Le quai
+  disc(0, 0, 0, 9, { cp: true });
+  prop('signpost', -3.4, 0, -5.4, { rot: 0.3 }); prop('bench', 5.2, 0, 3.8, { rot: -0.8 }); lantern(-6.4, 0, -2.6, 0xffd98a); lantern(6.6, 0, -1.6, 0x9fd0ff);
+  gemProp(6.4, 0, -5, 0.8, 0xc9a8ff); gemProp(-7.6, 0, 1.4, 0.7, COL.gold);
+
+  // ───────── 1 · Les petites lunes : une lune attractive pour franchir le vide, puis une lune légère pour grimper
+  pullMoon(0, 0.4, -29, 2.4, 16);
+  disc(0, 0, -47, 10, { cp: true });
+  prop('signpost', 4.6, 0, -40.6, { rot: -0.3 }); lantern(-7, 0, -44, 0xffd98a); lantern(7.2, 0, -49, 0x9fd0ff); gemProp(-6.6, 0, -50, 0.8, 0x9fd8ff);
+  lowMoon(0, -59, 7, 0, 17, null);
+  disc(0, 9, -64, 4.6, { cp: true }); lantern(-3.2, 9, -65.6, 0xffd98a);
+  disc(-22, 0, -30, 3, {}); disc(23, 0, -44, 3, {});
+
+  // ───────── 2 · La lanterne qui porte : Pim éveille la lune légère (Lampion), Lou fait surgir le pont d'étoiles (Mélodie)
+  disc(0, 9, -84, 8, { cp: true });
+  prop('signpost', -4.2, 9, -78.4, { rot: 0.3 }); lantern(6.4, 9, -88, 0x9fd0ff); gemProp(-6.4, 9, -88.4, 0.8, 0xff9fcf);
+  const lamp2 = lampion(4.2, 9, -84, { hold: 14 });
+  M(cyl(2.6, 3.2, 30, 16), toonTex(0x5a52a8, strataTex), 0, 17.5 - 15, -96, SG, 0.02);
+  lowMoon(0, -95, 6, 9, 26, () => lamp2.charge > 0.5);
+  disc(0, 17.5, -96, 3.8, { cp: true });
+  const clo2 = clochette(1.6, 17.5, -97.4, { hold: 12 });
+  const bridge = [[0, -107.5], [0, -116], [0, -124.5]].map(([x, z], i) => {
+    const g = new THREE.Group(); g.position.set(x, 17.5, z); world.add(g);
+    const mat = toonOwn(0xc9b8ff, { emissive: 0xa890ff, emissiveIntensity: 0.7, transparent: true, opacity: 0.9 });
+    M(cyl(2.2, 1.9, 0.5, 18), mat, 0, -0.25, 0, g, 0, false); M(new THREE.TorusGeometry(2.2, 0.1, 6, 24).rotateX(Math.PI / 2), GOLD, 0, -0.02, 0, g, 0, false);
+    const h = glow(0xc9b8ff, 6, 0.4); h.position.y = 0.4; g.add(h);
+    return { g, x, z, on: false, col: addCol(x, -999, z, 2.1, 0.5), h };
+  });
+  const bridgeUpd = (t) => bridge.forEach((s, i) => {
+    const e = clamp(clo2.charge * (bridge.length + 0.5) - i, 0, 1), on = e > (s.on ? 0.2 : 0.4);
+    if (on) moveCol(s.col, s.x, 17.5, s.z); else moveCol(s.col, s.x, -999, s.z);
+    if (on !== s.on) { s.col.dy = s.col.dx = s.col.dz = 0; if (!quiet) { snd(on ? 900 + i * 150 : 400, 0.2, 'sine', 0.05, on ? 1.5 : 0.6); if (on) puff(s.x, 17.5, s.z, [0xc9b8ff, 0xffffff], 10, 2.5, 1.5, 0.6, 1.1); } s.on = on; }
+    s.g.visible = e > 0.04; s.g.scale.setScalar(0.3 + 0.7 * smooth(e)); s.h.material.opacity = 0.2 + 0.3 * e + Math.sin(t * 3 + i) * 0.05;
+  });
+
+  // ───────── 3 · L'archipel des Ronchons : lunes attractives, tireurs et un blindé
+  disc(0, 17.5, -136, 9, { cp: true });
+  prop('signpost', 4, 17.5, -130, { rot: 0.2 }); lantern(-7, 17.5, -133, 0xffd98a); lantern(7.2, 17.5, -140, 0x9fd0ff); gemProp(-6, 17.5, -141, 0.8, 0xc9a8ff); gemProp(6.2, 17.5, -141, 0.7, COL.pink);
+  disc(-12, 19.5, -155, 4.2, {}); const T1 = ronchon(-12, 19.5, -155, 't', 3, 1.5);
+  pullMoon(2, 20.2, -168, 2.2, 12);
+  disc(14, 20.5, -178, 3.8, {}); const T2 = ronchon(14, 20.5, -178, 't', 4, 1.2);
+  disc(0, 21, -197, 9, { cp: true });
+  prop('signpost', -4, 21, -190.6, { rot: -0.2 }); lantern(7.4, 21, -192, 0xffd98a); lantern(-7.4, 21, -200, 0x9fd0ff); gemProp(6.4, 21, -203, 0.9, 0xff9fcf);
+  const A3 = g44_armor(ronchon(-1, 21, -199, 'm', 5, 3.6)); A3.K = { ...A3.K, sp: 2.2 };
+
+  // ───────── 4 · La montée du phare : la spirale
+  const mid = (k) => spiral[k];
+  const stepNode = [];
+  for (const s of spiral) {
+    if (s.k === GATE) continue;
+    disc(s.x, s.y, s.z, s.r, { cp: !!BIG[s.k] }); stepNode[s.k] = s;
+    if (s.k % 3 === 1 && !BIG[s.k]) gemProp(s.x + Math.sin(s.a + 1.57) * (s.r - 0.8), s.y, s.z + Math.cos(s.a + 1.57) * (s.r - 0.8), 0.5, 0xc9a8ff);
+  }
+  // les gros paliers
+  { const s = mid(3); lantern(s.x + 3, s.y, s.z + 1, 0xffd98a); const e = g44_armor(ronchon(s.x - 1, s.y, s.z - 1, 'p', 6, 2)); e.K = { ...e.K, sp: 2.4 }; }
+  { const s = mid(7); lantern(s.x + 3, s.y, s.z - 1, 0x9fd0ff); ronchon(s.x - 1, s.y, s.z, 't', 7, 1.6); }
+  const gp = mid(10);
+  const gdx = Math.cos(gp.a), gdz = -Math.sin(gp.a);
+  lantern(gp.x - gdx * 1.2 + Math.sin(gp.a) * 3.2, gp.y, gp.z - gdz * 1.2 + Math.cos(gp.a) * 3.2, 0xffd98a);
+  const gL = lampion(gp.x - Math.sin(gp.a) * 2.4 - gdx * 2.2, gp.y, gp.z - Math.cos(gp.a) * 2.4 - gdz * 2.2, { hold: 5 });
+  const gC = clochette(gp.x - Math.sin(gp.a) * 2.4 + gdx * 0.6, gp.y, gp.z - Math.cos(gp.a) * 2.4 + gdz * 0.6, { hold: 5 });
+  const gs = spiral[GATE], gate = { x: gs.x, y: gs.y, z: gs.z, r: 2.6, on: false, e: 0 };
+  { const g = gate.g = new THREE.Group(); g.position.set(gate.x, gate.y, gate.z); world.add(g);
+    gate.mat = toonOwn(0xd9c4ff, { emissive: 0xc9a8ff, emissiveIntensity: 0.8, transparent: true, opacity: 0.8 });
+    M(cyl(gate.r, gate.r * 0.9, 0.5, 20), gate.mat, 0, -0.25, 0, g, 0, false); M(new THREE.TorusGeometry(gate.r, 0.1, 6, 24).rotateX(Math.PI / 2), GOLD, 0, -0.02, 0, g, 0, false);
+    gate.h = glow(0xd9c4ff, 7, 0.4); gate.h.position.y = 0.4; g.add(gate.h); gate.col = addCol(gate.x, -999, gate.z, gate.r * 0.95, 0.5); }
+  const gateUpd = (t) => {
+    const ch = Math.min(gL.charge, gC.charge), on = gate.on ? ch > 0.2 : ch > 0.5;
+    if (on) moveCol(gate.col, gate.x, gate.y, gate.z); else moveCol(gate.col, gate.x, -999, gate.z);
+    if (on !== gate.on) { gate.col.dy = gate.col.dx = gate.col.dz = 0; if (!quiet) { snd(on ? 740 : 330, 0.2, 'sine', 0.05, on ? 1.5 : 0.6); if (on) puff(gate.x, gate.y, gate.z, [0xd9c4ff, 0xffffff], 12, 2.5, 1.5, 0.6, 1.1); } gate.on = on; }
+    const e = smooth(clamp(ch, 0, 1)), warn = on && (gL.hold < 1.2 || gC.hold < 1.2) ? 0.6 + 0.4 * Math.sin(t * 22) : 1;
+    gate.g.visible = e > 0.04; gate.g.scale.setScalar(0.3 + 0.7 * e); gate.mat.opacity = 0.85 * warn; gate.h.material.opacity = 0.2 + 0.3 * e;
+  };
+  { const s = mid(14); lantern(s.x + 3, s.y, s.z, 0xffd98a); const e = g44_armor(ronchon(s.x - 1, s.y, s.z + 1, 'm', 8, 2.4)); e.K = { ...e.K, sp: 2.2 }; ronchon(s.x + 1, s.y, s.z - 2, 't', 9, 1.2); }
+
+  // ───────── 5 · Le sommet : l'arène, la lanterne du phare et la Comète Grognon
+  M(cyl(2.6, 3.2, YT - SEA - 1, 14), toonOwn(0xf4ecff, { emissive: 0xc9b8ff, emissiveIntensity: 0.25, transparent: true, opacity: 0.55, depthWrite: false }), 0, SEA + (YT - SEA - 1) / 2, TZ, world, 0, false);
+  for (let i = 0; i < 6; i++) M(cyl(2.7 - i * 0.05, 3.25 - i * 0.05, 1.4, 14), toonOwn(0xff8a8a, { emissive: 0xff6a6a, emissiveIntensity: 0.3, transparent: true, opacity: 0.6, depthWrite: false }), 0, YT - 3 - i * 5, TZ, world, 0, false);
+  const arena = disc(0, YT, TZ, 12, { cp: true });
+  const lampB = lampion(-8.2, YT, TZ + 3.2, { hold: 3 }), cloB = clochette(8.2, YT, TZ + 3.2, { hold: 3 });
+  lantern(-9, YT, TZ + 8, 0xffd98a); lantern(9, YT, TZ + 8, 0xc9a8ff); gemProp(-9, YT, TZ - 6, 1, 0xff9fcf); gemProp(9.4, YT, TZ - 5, 1, 0x9fd8ff);
+  // la lanterne du phare : un socle, une grosse ampoule qui s'allume quand Lampion ET Mélodie sont maintenus
+  M(cyl(1.5, 1.8, 1.2, 14), toonTex(0x6e66c0, strataTex), 0, YT + 0.6, TZ, world, 0.02); addCol(0, YT + 1.2, TZ, 1.4, 3, {});
+  const bulbMat = toonOwn(0xfff0b0, { emissive: 0xffd24a, emissiveIntensity: 0.2, transparent: true, opacity: 0.9 });
+  const bulb = M(sphere(1.0, 18, 12), bulbMat, 0, YT + 2.5, TZ, world, 0, false); const bulbHalo = glow(0xffe08a, 9, 0.2); bulbHalo.position.set(0, YT + 2.5, TZ); world.add(bulbHalo);
+  const lring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.08, 6, 30).rotateX(Math.PI / 2), addMat(0xffe08a, 0.8)); lring.position.set(0, YT + 1.3, TZ); world.add(lring);
+  const beamMat = addMat(0xfff0b0, 0), beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 1, true), beamMat); beam.visible = false; world.add(beam);
+
+  // la Comète
+  const comet = new THREE.Group(); world.add(comet);
+  const cmat = toonOwn(0xff9a5c, { emissive: 0xff6a2c, emissiveIntensity: 0.55 });
+  M(sphere(1.7, 22, 16), cmat, 0, 0, 0, comet, 0);
+  { const sp = []; for (let i = 0; i < 12; i++) { const yy = 0.85 - i * 0.15, rr = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * 2.4, d = new THREE.Vector3(Math.cos(a) * rr, yy, Math.sin(a) * rr);
+      if (d.z > 0.35 && d.y < 0.7) continue; const c = new THREE.ConeGeometry(0.34, 0.95, 7); c.translate(0, 0.45, 0); c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)); c.translate(d.x * 1.6, d.y * 1.6, d.z * 1.6); sp.push(c.toNonIndexed()); }
+    M(mergeGeometries(sp), toonOwn(0xffd27a, { emissive: 0xffa83a, emissiveIntensity: 0.7 }), 0, 0, 0, comet, 0, false); }
+  const eyes = new THREE.Group(), pup = new THREE.Group(); comet.add(eyes); comet.add(pup);
+  for (const s of [-1, 1]) {
+    M(sphere(0.42, 12, 9), 0xffffff, s * 0.62, 0.3, 1.38, eyes, 0, false).scale.z = 0.55; M(sphere(0.2, 8, 6), 0x2b1b3d, s * 0.62, 0.28, 1.68, pup, 0, false).scale.z = 0.5;
+    M(new THREE.CapsuleGeometry(0.09, 0.62, 3, 6).rotateZ(Math.PI / 2), 0x2b1b3d, s * 0.62, 0.86, 1.55, eyes, 0, false).rotation.z = -s * 0.4;
+  }
+  const cmouth = M(new THREE.TorusGeometry(0.34, 0.08, 6, 14, Math.PI), basic(0x2b1b3d), 0, -0.35, 1.62, comet, 0, false);
+  const chalo = glow(0xffa860, 12, 0.5); comet.add(chalo);
+  const trail = []; for (let i = 0; i < 9; i++) { const sp = glow(i % 2 ? 0xffd27a : 0xff9a5c, 7 - i * 0.55, 0.5 - i * 0.04); world.add(sp); trail.push({ sp, x: 0, y: 0, z: 0 }); }
+  // météores : cercle de danger au sol (télégraphe), puis chute
+  const meteors = [];
+  const rg0 = new THREE.RingGeometry(2.2, 2.6, 32).rotateX(-Math.PI / 2), dg0 = new THREE.CircleGeometry(2.2, 28).rotateX(-Math.PI / 2), mg0 = new THREE.IcosahedronGeometry(0.95, 1);
+  for (let i = 0; i < 6; i++) {
+    const rm = new THREE.MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.8, depthWrite: false, fog: false }), dm = addMat(0xff7a3a, 0.3);
+    const ringM = new THREE.Mesh(rg0, rm), disc0 = new THREE.Mesh(dg0, dm), fm = new THREE.Mesh(mg0, toonOwn(0xff7a3c, { emissive: 0xff5a1c, emissiveIntensity: 0.9 })), fh = glow(0xff8a4a, 5, 0.6); fm.add(fh);
+    ringM.visible = disc0.visible = fm.visible = false; world.add(ringM, disc0, fm);
+    meteors.push({ s: 0, t: 0, T: 1.5, x: 0, z: 0, y: 0, ringM, disc0, rm, dm, fm });
+  }
+  const B = { ph: 0, hits: 0, by: [false, false], lit: 0, blind: false, blindT: 0, volT: 2, calmT: 0, ang: 0, hitCd: 0, open: false, vol: 0, away: 0 };
+  const bx = { x: 0, y: 0, z: 0 }; L.g44B = B;
+  const live = () => players.filter(p => !p.down && (mode === 'duo' || p.id === active));
+  const fire = (x, z, T) => {
+    const m = meteors.find(q => q.s === 0); if (!m) return; m.s = 1; m.t = 0; m.T = T; m.x = clamp(x, -11, 11) * 1; m.z = z; const dd = Math.hypot(x, z - TZ); if (dd > 11) { m.x = x / dd * 11; m.z = TZ + (z - TZ) / dd * 11; }
+    m.ringM.position.set(m.x, YT + 0.07, m.z); m.disc0.position.set(m.x, YT + 0.06, m.z); m.ringM.visible = m.disc0.visible = true; m.disc0.scale.setScalar(0.05); snd(300 + Math.random() * 60, 0.35, 'sawtooth', 0.025, 2.2);
+  };
+  const volley = () => {
+    const ps = live(); if (!ps.length) return; const fast = B.ph === 3;
+    const T = fast ? 1.3 : 1.7;
+    if (!fast) fire(...(() => { const p = ps[(Math.random() * ps.length) | 0]; return [p.pos.x + p.vel.x * 0.3, p.pos.z + p.vel.z * 0.3]; })(), T);
+    else { for (const p of ps) fire(p.pos.x + p.vel.x * 0.35, p.pos.z + p.vel.z * 0.35, T); fire((Math.random() - 0.5) * 20, TZ + (Math.random() - 0.5) * 20, T); }
+    if (!fast && ++B.vol % 3 === 0) { const a = Math.random() * 6.283; fire(Math.sin(a) * 7, TZ + Math.cos(a) * 7, T + 0.2); }
+  };
+  const impact = (m) => {
+    const x = m.x, z = m.z; boom(0.2, 0.7, 200); shake(0.5); snd(120, 0.3, 'sawtooth', 0.06, 0.4);
+    puff(x, YT + 0.4, z, [0xffd24a, 0xff7a1c, 0xffffff], 22, 6, 5, 0.8, 1.4, 12); ring(x, YT + 0.1, z, 0xff9a3c, 5, 0.5); ring(x, YT + 0.1, z, 0xffffff, 3, 0.3); fxSparkle(x, YT + 0.5, z, [0xffd24a, 0xffffff], 10, 5, 0.6, 1);
+    for (const p of players) { if (p.down || (mode !== 'duo' && p.id !== active)) continue; if (Math.hypot(p.pos.x - x, p.pos.z - z) < 2.7 && Math.abs(p.pos.y - YT) < 2.6 && p.inv <= 0) { const d = Math.hypot(p.pos.x - x, p.pos.z - z) || 1; p.vel.x = (p.pos.x - x) / d * 8; p.vel.z = (p.pos.z - z) / d * 8; p.vel.y = 6; p.grounded = false; p.ground = null; p.knock = 0.25; damage(p); } }
+  };
+  const clearMeteors = () => meteors.forEach(m => { m.s = 0; m.ringM.visible = m.disc0.visible = m.fm.visible = false; });
+  const blindNow = () => {
+    if (B.ph === 1) B.ph = 2; B.blind = true; B.blindT = B.ph === 2 ? 22 : 14; B.hits = 0; B.by = [false, false]; B.hitCd = 0.5; clearMeteors();
+    [660, 880, 1175, 1568].forEach((f, i) => setTimeout(() => snd(f, 0.4, 'sine', 0.07, 0.9), i * 70)); boom(0.2, 0.8, 300); shake(0.4);
+    ring(0, YT + 2.5, TZ, 0xffffff, 22, 0.9); ring(0, YT + 2.5, TZ, 0xffe08a, 14, 0.7); fxSparkle(0, YT + 2.5, TZ, [0xffffff, 0xffe08a], 40, 9, 1, 1.4);
+  };
+  const recover = () => { if (B.ph === 2) B.ph = 1; B.blind = false; B.lit = 0; B.hits = 0; B.by = [false, false]; B.volT = 2.5; snd(180, 0.5, 'sawtooth', 0.05, 0.5); puff(bx.x, bx.y, bx.z, [0xff9a5c, 0xffffff], 14, 4, 3, 0.7, 1.4); };
+  const calmDown = () => {
+    B.ph = 4; B.blind = false; B.calmT = 0; clearMeteors(); B.lit = 3;
+    [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => snd(f, 0.4, 'sine', 0.07), i * 130)); fxConfetti(bx.x, bx.y, bx.z, 40, 6); ring(bx.x, bx.y, bx.z, 0xffe97a, 10, 0.9);
+  };
+  const cometInit = () => { bx.x = Math.sin(0) * 24; bx.y = YT + 9; bx.z = TZ + 24; };
+  cometInit();
+  const bossUpd = (t, dt) => {
+    // lanterne
+    const bothOn = lampB.charge > 0.55 && cloB.charge > 0.55 && B.ph >= 1 && B.ph < 4 && !B.blind;
+    if (!B.blind && B.ph >= 1 && B.ph < 4) B.lit = bothOn ? B.lit + dt : Math.max(0, B.lit - dt * 0.8);
+    const need = B.ph === 3 ? 1.6 : 2.4;
+    if (B.ph >= 1 && B.ph < 4 && !B.blind && B.lit >= need) blindNow();
+    const e = B.ph === 4 ? 1 : B.blind ? 1 : clamp(B.lit / need, 0, 1);
+    bulbMat.emissiveIntensity = 0.2 + e * 1.4; bulbHalo.material.opacity = 0.15 + e * 0.6 + Math.sin(t * 4) * 0.04; bulbHalo.scale.setScalar(9 + e * 6); lring.material.opacity = 0.3 + e * 0.6; lring.rotation.y = t * 1.5; lring.scale.setScalar(1 + e * 0.3);
+    // comète : trajectoire
+    let tx, ty, tz, k = Math.min(1, dt * 2.5);
+    if (B.ph === 0) { B.ang += dt * 0.15; tx = Math.sin(B.ang) * 26; tz = TZ + Math.cos(B.ang) * 26; ty = YT + 11; }
+    else if (B.ph === 4) {
+      B.calmT += dt; const c = B.calmT; k = 1;
+      if (c < 2) { tx = bx.x; tz = bx.z; ty = bx.y + Math.sin(t * 4) * 0.4; k = Math.min(1, dt * 2); } else { const u = c - 2; tx = bx.x + u * 11; ty = bx.y + u * u * 4 + u * 4; tz = bx.z - u * 16; k = 1; if (u > 3.2) { comet.visible = false; if (!B.open) { B.open = true; fanfare(0, YT, GZ); } } }
+      if (comet.visible && c >= 2) fxSparkle(bx.x, bx.y, bx.z, [0xffe97a, 0xffffff, 0xff9fcf, 0x8fcfff], 3, 3, 0.9, 1.3);
+    } else if (B.blind) {
+      B.ang += dt * 0.3; tx = Math.sin(B.ang) * 7.5; tz = TZ + Math.cos(B.ang) * 7.5; ty = YT + 1.7 + Math.sin(t * 2) * 0.25; k = Math.min(1, dt * 1.6);
+      B.blindT -= dt; if (B.blindT <= 0) recover();
+    } else { B.ang += dt * (B.ph === 3 ? 0.7 : 0.42); tx = Math.sin(B.ang) * 21; tz = TZ + Math.cos(B.ang) * 21; ty = YT + 8.5 + Math.sin(t * 1.3) * 0.9; }
+    bx.x += (tx - bx.x) * k; bx.y += (ty - bx.y) * k; bx.z += (tz - bx.z) * k; comet.position.set(bx.x, bx.y, bx.z);
+    const np = players.slice().sort((a, b) => Math.hypot(a.pos.x - bx.x, a.pos.z - bx.z) - Math.hypot(b.pos.x - bx.x, b.pos.z - bx.z))[0], fa = Math.atan2(np.pos.x - bx.x, np.pos.z - bx.z);
+    comet.rotation.y = lerpAngle(comet.rotation.y, fa, 1 - Math.exp(-6 * dt)); comet.rotation.z = B.blind ? Math.sin(t * 5) * 0.25 : 0; comet.rotation.x = B.blind ? Math.sin(t * 3.3) * 0.15 : 0;
+    eyes.scale.y += ((B.blind ? 0.2 : B.ph === 4 ? 1 : 1) - eyes.scale.y) * Math.min(1, dt * 12); pup.visible = !B.blind; cmouth.rotation.z = B.ph === 4 ? Math.PI : B.blind ? Math.sin(t * 8) * 0.4 : 0; cmouth.position.y = B.ph === 4 ? -0.25 : -0.35;
+    cmat.emissiveIntensity = B.blind ? 0.2 + Math.abs(Math.sin(t * 9)) * 0.3 : 0.55 + Math.sin(t * 6) * 0.1 + (B.ph === 3 ? 0.35 : 0); chalo.material.opacity = B.blind ? 0.25 : 0.5; chalo.scale.setScalar(12 + Math.sin(t * 5) * 1);
+    if (B.blind && Math.random() < dt * 5) fxStars(bx.x, bx.y + 2.2, bx.z, 1, [0xffe08a, 0xffffff]);
+    trail.forEach((q, i) => { const j = Math.min(1, dt * (14 - i)); q.x += ((i ? trail[i - 1].x : bx.x) - q.x) * j; q.y += ((i ? trail[i - 1].y : bx.y) - q.y) * j; q.z += ((i ? trail[i - 1].z : bx.z) - q.z) * j; q.sp.position.set(q.x, q.y, q.z); q.sp.visible = comet.visible; });
+    // phases : réveil quand un héros monte sur l'arène
+    if (B.ph === 0 && !L.wipe) for (const p of players) if (!p.down && p.pos.y > YT - 2 && Math.hypot(p.pos.x, p.pos.z - TZ) < 12.5) { B.ph = 1; B.lit = 0; B.volT = 3.2; snd(110, 1.2, 'sawtooth', 0.06, 0.6); shake(0.4); break; }
+    B.hitCd -= dt;
+    if ((B.ph === 1 || B.ph === 3) && !B.blind) { B.volT -= dt; if (B.volT <= 0) { B.volT = B.ph === 3 ? 2.1 : 2.5; volley(); } }
+    else if (B.ph === 2 && B.blind) { B.volT -= dt; if (B.volT <= 0) { B.volT = 3.4; const a = Math.random() * 6.283; fire(Math.sin(a) * 9, TZ + Math.cos(a) * 9, 2); } }
+    // météores
+    for (const m of meteors) {
+      if (m.s === 1) { m.t += dt; const kk = m.t / m.T; m.disc0.scale.setScalar(Math.min(1, kk)); m.rm.opacity = 0.5 + 0.4 * Math.sin(t * 18) * (kk > 0.6 ? 1 : 0.3); m.ringM.scale.setScalar(1 + (1 - kk) * 0.25);
+        if (m.t >= m.T) { m.s = 2; m.y = YT + 28; m.fm.visible = true; m.fm.position.set(m.x, m.y, m.z); snd(700, 0.4, 'sawtooth', 0.03, 0.3); } }
+      else if (m.s === 2) { m.y -= 62 * dt; m.fm.position.y = m.y; m.fm.rotation.x += dt * 8; if (m.y <= YT + 0.6) { impact(m); m.s = 0; m.ringM.visible = m.disc0.visible = m.fm.visible = false; } }
+    }
+  };
+  L.onStrike = (p) => {
+    if (!B.blind || B.hitCd > 0 || B.ph < 2 || B.ph > 3) return;
+    if (Math.hypot(p.pos.x - bx.x, p.pos.z - bx.z) > 3.6 || Math.abs(p.pos.y + 0.7 - bx.y) > 3) return;
+    B.hitCd = 0.7; snd(520, 0.2, 'triangle', 0.08, 1.6); ring(bx.x, bx.y, bx.z, 0xffffff, 5, 0.4); puff(bx.x, bx.y, bx.z, [0xffe08a, 0xffffff], 14, 5, 3, 0.6, 1.3); B.ang += 0.9;
+    if (B.ph === 2) { B.hits++; if (B.hits >= 3) { B.ph = 3; B.blind = false; B.lit = 0; B.hits = 0; B.volT = 2.5; snd(150, 0.8, 'sawtooth', 0.06, 0.5); shake(0.4); puff(bx.x, bx.y, bx.z, [0xff9a5c, 0xffffff], 20, 6, 3, 0.8, 1.6); } }
+    else { B.by[p.id] = true; puff(bx.x, bx.y + 1.5, bx.z, [p.char.color, 0xffffff], 10, 3, 3, 0.6, 1.2); if (B.by[0] && B.by[1]) calmDown(); }
+  };
+  // ───────── lucioles (26)
+  const FF = [[5, 1.4, 2.5], [-6.5, 1.4, -3.5], [-22, 1.4, -30], [23, 1.4, -44], [0, 4.2, -31], [-6, 1.4, -49], [5, 1.4, -44], [2, 8, -58], [-3, 13, -60], [3, 11.5, -66], [-4, 10.4, -84], [3, 15, -90], [0, 20.2, -96],
+    [0, 20.2, -107.5], [0, 20.2, -116], [-3, 20, -136], [-12, 21, -155], [2, 23.4, -168], [14, 22, -178], [4, 22.4, -197], [-6, 22.4, -192]];
+  FF.forEach(p => firefly(...p));
+  [3, 5, 9, 12, 15].forEach(k => { const s = spiral[k]; if (s) firefly(s.x, s.y + 1.6, s.z); });
+  firefly(0, YT + 1.4, TZ - 9.5);
+
+  // ───────── décor lointain
+  [[-230, 90, -260, 0xff8fd0, 260, 0.22], [220, 60, -200, 0x8f9cff, 300, 0.2], [0, 220, -520, 0xffc89f, 340, 0.2], [-180, 30, 60, 0x7fb8ff, 240, 0.14], [150, 20, -330, 0xffb08f, 220, 0.14]].forEach(([x, y, z, c, s, o]) => { const n = glow(c, s, o); n.position.set(x, y, z); world.add(n); });
+  [[-150, 62, -430, 0xffe2a0], [190, 70, -420, 0xa8d4ff], [120, 20, -90, 0xffd8f0]].forEach(([x, y, z, c], i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(i === 2 ? 22 : 40, 30, 20), new THREE.MeshBasicMaterial({ map: m4.A.crater, color: c, fog: false })); m.position.set(x, y, z); m.frustumCulled = false; world.add(m); });
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.3, R = 70 + rnd() * 40, x = Math.sin(a) * R * 1.1, z = -105 + Math.cos(a) * R * 1.8, y = -4 + rnd() * 30, r = 4 + rnd() * 5;
+    if (Math.abs(x) < 34) continue;
+    M(m4_uvXZ(cyl(r, r * 0.9, 0.8, 18)), TOP, x, y - 0.4, z, SG, 0, false); M(new THREE.ConeGeometry(r * 0.9, r * 1.6, 8).rotateX(Math.PI), DEEP, x, y - 0.8 - r * 0.8, z, SG, 0, false);
+    for (let k = 0; k < 3; k++) { const m = M(new THREE.OctahedronGeometry(0.5), k ? GEM : GOLD, x + (rnd() - 0.5) * r, y + 1.5 + rnd() * 2, z + (rnd() - 0.5) * r, SG, 0, false); const s = 1 + rnd() * 1.6; m.scale.set(s, s * (2.4 + rnd() * 2), s); } }
+  { const sg = new THREE.BufferGeometry(), a = new Float32Array(480 * 3); for (let i = 0; i < 480; i++) { a[i * 3] = (rnd() - 0.5) * 140; a[i * 3 + 1] = -6 + rnd() * 70; a[i * 3 + 2] = 30 - rnd() * 280; }
+    sg.setAttribute('position', new THREE.BufferAttribute(a, 3)); const sp = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTex, color: 0xffe6d0, size: 0.5, transparent: true, opacity: 0.8, depthWrite: false })); sp.frustumCulled = false; world.add(sp);
+    L.tick.push((t) => { sp.position.y = Math.sin(t * 0.3) * 1.5; sp.material.opacity = 0.55 + Math.sin(t * 2.2) * 0.25; }); }
+  const deco = (cx, y, cz, r, nc, nr, avoid) => { m4_rim(cx, cz, r, nc + nr, avoid).forEach(([x, z], i) => { if (i < nc) m4_coral(x, y, z, 0.75 + m4.R() * 0.35, i % 2); else if (i % 2) m4_rock(x, y, z, 0.5 + m4.R() * 0.3, i % 2); else m4_crystal(x, y, z, 0.8); }); };
+  deco(0, 0, 0, 9, 3, 2, [[-3.4, -5.4], [5.2, 3.8, 2.5], [-6.4, -2.6], [6.6, -1.6], [6.4, -5], [-7.6, 1.4]]);
+  deco(0, 0, -47, 10, 3, 2, [[4.6, -40.6], [-7, -44], [7.2, -49], [-6.6, -50]]);
+  deco(0, 9, -84, 8, 3, 1, [[-4.2, -78.4], [6.4, -88], [-6.4, -88.4], [4.2, -84, 3]]);
+  deco(0, 17.5, -136, 9, 3, 2, [[4, -130], [-7, -133], [7.2, -140], [-6, -141], [6.2, -141]]);
+  deco(0, 21, -197, 9, 3, 2, [[-4, -190.6], [7.4, -192], [-7.4, -200], [6.4, -203], [-1, -199, 3.5]]);
+  deco(0, YT, TZ, 12, 3, 2, [[-9, TZ + 8], [9, TZ + 8], [-9, TZ - 6], [9.4, TZ - 5], [-8.2, TZ + 3.2, 3], [8.2, TZ + 3.2, 3]]);
+  m4_rose(0, 0, 1, 3, SG); m4_rose(0, YT, TZ, 3, SG);
+  m4_end();
+  bake(SG);
+
+  // ───────── vie du niveau
+  L.tick.push((t, dt) => {
+    gravUpd(t, dt); bridgeUpd(t); gateUpd(t); bossUpd(t, dt);
+    for (const e of L.g44armored || []) {
+      const A = e.g44; if (!A.on) continue;
+      if (e.calm) { A.on = false; A.g.visible = false; continue; }
+      A.cd[0] -= dt; A.cd[1] -= dt; A.g.rotation.y += dt * 0.7;
+      let near = false; for (const p of players) if (p.casting && !p.down && Math.abs(p.pos.y - e.y) < 3 && Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < 5.5) near = true;
+      A.pw = near ? A.pw + dt : Math.max(0, A.pw - dt * 0.6);
+      A.mat.emissiveIntensity = 0.5 + A.pw * 1.4 + (A.pw > 0 ? Math.sin(t * 30) * 0.2 : 0);
+      if (A.pw > 0.8) g44_break(e);
+    }
+  });
+  const stage = () => {
+    const ps = mode === 'solo' ? [players[active]] : players, p = ps.reduce((a, b) => (a.pos.y + a.pos.z * 0.01 < b.pos.y + b.pos.z * 0.01 ? a : b)), z = p.pos.z, y = p.pos.y;
+    if (y > YT - 3 && z < TZ + 14) return 5; if (z < -204 || y > 24) return 4; if (z < -140) return 3; if (z < -68 && y > 7) return 2; return 1;
+  };
+  L.hintFn = () => {
+    const s = stage();
+    if (s === 1) { const z = Math.min(players[0].pos.z, players[1].pos.z); return z > -36 ? 'Une lune attractive tire vers elle quand on saute près d\'elle : sautez vers l\'anneau pour franchir le vide.' : 'Dans le cylindre bleu pâle, la gravité est faible : sautez, sautez encore, et grimpez sur la haute plate-forme.'; }
+    if (s === 2) return lamp2.charge < 0.5 && players.every(p => p.pos.y < 14) ? 'Pim maintient le Lampion sur la lanterne : la lune légère s\'éveille. Montez sur le pilier avant qu\'elle ne s\'éteigne.' : 'En haut, Lou maintient la Mélodie sur la clochette : un pont d\'étoiles apparaît quelques secondes. Traversez à deux.';
+    if (s === 3) return 'Les lunes attractives vous aident à sauter loin. Renvoyez les bogues des tireurs avec le tourbillon ; brisez la carapace du blindé avant de le calmer.';
+    if (s === 4) return gate.on || players.some(p => p.pos.y > spiral[GATE].y) ? 'Montez la spirale du phare. Chaque grand palier est un point de passage.' : 'Le trou dans la spirale : Pim maintient le Lampion et Lou la Mélodie en même temps pour faire apparaître le nuage violet.';
+    if (B.ph === 0) return 'La Comète Grognon arrive ! Elle lance des météores : fuyez les cercles rouges.';
+    if (B.ph === 4) return B.open ? 'Rejoignez le cercle d\'arrivée tous les deux.' : 'La Comète se calme...';
+    if (B.ph === 1) return B.blind ? 'Aveuglée ! Tapez-la avec le tourbillon (touche G) quand elle passe près de vous.' : 'Rallumez la lanterne du phare : Pim maintient le Lampion, Lou la Mélodie, en même temps. Esquivez les météores.';
+    if (B.ph === 2) return B.blind ? 'Aveuglée ! Tapez-la trois fois avec le tourbillon (touche G).' : 'Rallumez la lanterne des deux pouvoirs pour l\'aveugler à nouveau.';
+    return B.blind ? 'Elle chancelle : un tourbillon de chacun de vous la calmera !' : 'Elle est furieuse ! Rallumez la lanterne vite, puis un tourbillon chacun.';
+  };
+  L.update = (dt) => {
+    if (!L.done && B.open && atGoal(GX, YT, GZ, 3)) { L.done = true; L.winText = 'La Comète Grognon repart en traînée scintillante : le phare brille sur toute la Mer des Étoiles !'; fanfare(GX, YT, GZ); }
+  };
+
+  // ───────── retour en arrière
+  const TG = [lamp2, clo2, gL, gC, lampB, cloB];
+  L.snap = () => ({ tg: TG.map(q => [q.charge, q.hold]), arm: (L.g44armored || []).map(e => [e.g44.on, e.g44.pw]), B: { ph: B.ph, open: B.open } });
+  L.restore = (v) => {
+    quiet = true;
+    TG.forEach((q, i) => { q.charge = v.tg[i][0]; q.hold = v.tg[i][1]; q.fed = false; q.full = false; });
+    lows.forEach(z => { z.k = z.on ? (z.on() ? 1 : 0) : 1; });
+    bridgeUpd(time); gateUpd(time);
+    (L.g44armored || []).forEach((e, i) => { const A = e.g44, [on, pw] = v.arm[i]; A.on = on; A.pw = pw; A.g.visible = on; A.cd = [0, 0]; A.hit = [-9, -9]; });
+    Object.assign(B, { ph: v.B.ph, open: v.B.open, hits: 0, by: [false, false], lit: 0, blind: false, blindT: 0, volT: 2, calmT: 0, hitCd: 0 }); clearMeteors(); comet.visible = B.ph < 4 || !B.open; cometInit();
+    quiet = false;
+  };
+
+  // ───────── test automatique
+  const hop = async (T, i, x, z, d0 = 6, dbl = true) => {
+    await T.perso(i); const p = T.p[i]; let fin = false, j = false; T.aller(i, x, z, 5000).then(() => { fin = true; });
+    while (!fin) { if (!j && p.grounded && Math.hypot(x - p.pos.x, z - p.pos.z) < d0) { j = true; (async () => { await T.touche('Space', 420); if (dbl) { await T.touche('Space', 150); T.tenir('Space'); await T.attendre(1600); T.lacher('Space'); } })(); } await T.attendre(30); }
+    await T.attendre(250);
+  };
+  L.solution = [
+    { nom: 'Les petites lunes (lune attractive, puis lune légère)', jouer: async (T) => {
+        for (const i of [0, 1]) { T.tp(i, i ? 1.3 : -1.3, 0, -6); }
+        for (const i of [0, 1]) { await hop(T, i, 0, -29, 20.5, true); await hop(T, i, 0, -45, 15); }
+        for (const i of [0, 1]) { await hop(T, i, 0, -62, 7); } },
+      ok: () => players.every(p => p.pos.y > 8 && p.pos.z < -60) },
+    { nom: 'La lanterne qui porte (Lampion de Pim, Mélodie de Lou, pont d\'étoiles)', jouer: async (T) => {
+        T.tp(0, -1, 9, -80); T.tp(1, 1, 9, -80); await T.perso(0); T.tenir('KeyF'); await T.jusqua(() => lamp2.charge > 0.6, 5000);
+        await hop(T, 1, 0, -96, 7); T.lacher('KeyF'); await T.perso(0); T.tenir('KeyF'); await T.jusqua(() => lamp2.charge > 0.6, 5000); await hop(T, 0, 0, -96, 7); T.lacher('KeyF');
+        await T.perso(1); T.tenir('KeyF'); await T.jusqua(() => clo2.charge > 0.9, 6000); T.lacher('KeyF');
+        await hop(T, 1, 0, -107.5, 9, false); await hop(T, 1, 0, -116, 7, false); await hop(T, 1, 0, -124.5, 7, false); await hop(T, 1, 0, -136, 14, false); T.tp(0, 0, 17.5, -136); },
+      ok: () => players.every(p => p.pos.z < -128 && p.pos.y > 16) },
+    { nom: 'L\'archipel (tireurs, lune attractive, blindé)', jouer: async (T) => {
+        T.calmer(); T.tp(0, -12, 19.5, -155); T.tp(1, -11, 19.5, -154); await T.attendre(300); T.tp(0, 0, 21, -195); T.tp(1, 1, 21, -195); await T.perso(0); T.tenir('KeyF'); await T.jusqua(() => !A3.g44.on || A3.calm, 8000); T.lacher('KeyF'); },
+      ok: () => !A3.g44.on || A3.calm },
+    { nom: 'La spirale du phare (le trou demande les deux pouvoirs)', jouer: async (T) => {
+        T.calmer(); const s = spiral[10]; T.tp(0, s.x, s.y, s.z); T.tp(1, s.x + 1, s.y, s.z + 1); await T.perso(0); T.tenir('KeyF'); await T.attendre(300); await T.perso(1); await T.attendre(300); await T.perso(0); await T.jusqua(() => gate.on, 5000);
+        T.lacher('KeyF'); T.tp(0, spiral[12].x, spiral[12].y, spiral[12].z); T.tp(1, spiral[12].x + 1, spiral[12].y, spiral[12].z); },
+      ok: () => gate.on && players.every(p => p.pos.y > spiral[11].y) },
+    { nom: 'La Comète Grognon (3 phases)', jouer: async (T) => {
+        T.calmer(); T.tp(0, -6, YT, TZ + 9); T.tp(1, 6, YT, TZ + 9); await T.jusqua(() => B.ph >= 1, 4000);
+        const lightUp = async () => { T.tp(0, -7.5, YT, TZ + 4); T.tp(1, 7.5, YT, TZ + 4); await T.perso(0); T.tenir('KeyF'); await T.attendre(250); await T.perso(1); await T.attendre(250); await T.perso(0); await T.jusqua(() => B.blind, 9000); T.lacher('KeyF'); };
+        const whirl = async (i) => { await T.perso(i); T.tp(i, bx.x - 1, YT, bx.z + 1.2); await T.attendre(120); T.tp(i, bx.x - 1, YT, bx.z + 1.2); await T.touche('KeyG', 150); await T.attendre(900); };
+        players.forEach(p => { p.hp = 3; p.down = 0; }); await lightUp(); for (let n = 0; n < 4 && B.ph === 2; n++) await whirl(0);
+        players.forEach(p => { p.hp = 3; p.down = 0; p.inv = 3; }); await lightUp(); for (let n = 0; n < 3 && B.ph === 3; n++) { await whirl(0); await whirl(1); } },
+      ok: () => B.ph === 4 },
+    { nom: 'Arrivée', jouer: async (T) => { await T.jusqua(() => B.open, 9000); T.tp(0, GX - 1, YT, GZ + 1); T.tp(1, GX + 1, YT, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 4-4 : fin ── */
+/* ── NIVEAU 5-4 : début ── */
+/* ============================================================
+   5-4 · LE SOMMET DES AURORES — DERNIER NIVEAU. Mécaniques propres (préfixe g54_), état dans L.g54. Réutilise g53_ (bourrasques) de 5-3.
+     g54_src(x, y, z, o)         PRISME D'AURORE : un tourbillon (G) à côté l'allume (o.dur s). Chaque tourbillon pendant qu'il brille change sa couleur
+                                 (verte, violette, rose) ; o.auto (s) : il fait tourner tout seul les couleurs de o.colors.
+     g54_ribbon(pts, c, srcs, o) RUBAN D'AURORE : chemin solide seulement quand TOUS les prismes de `srcs` brillent de la couleur c (sinon fantôme).
+                                 Il clignote avant de s'éteindre. o : { ice (glisse), w (largeur) }
+     Boss : le Grand Ronchon des Neiges, 4 phases (pousse, braises, étoiles, glace), puis la fête.
+   ============================================================ */
+const g54_COL = [0x42e890, 0xa070ff, 0xff6fbd], g54_NAME = ['verte', 'violette', 'rose'];
+function g54_init() {
+  const G = L.g54 = { srcs: [], ribs: [] };
+  L.tick.push((t, dt) => g54_step(t, dt)); return G;
+}
+function g54_gem(g, y, col) {
+  const mat = toonOwn(0x9db0e0, { emissive: 0x9db0e0, emissiveIntensity: 0.1 });
+  const gem = M(new THREE.OctahedronGeometry(0.8), mat, 0, y, 0, g); gem.scale.set(1, 1.7, 1);
+  const hal = glow(0xffffff, 7, 0); hal.position.y = y; g.add(hal);
+  return { mat, gem, hal };
+}
+function g54_src(x, y, z, o = {}) {
+  const G = L.g54, g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+  M(cyl(1.6, 1.9, 0.3, 20), 0xb4c4ec, 0, 0.15, 0, g);
+  const gm = g54_gem(g, 2.0), rr = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9db0e0, transparent: true, opacity: 0.55, depthWrite: false }));
+  rr.position.y = 0.34; g.add(rr);
+  const s = { x, y, z, g, ...gm, rr, lit: 0, cur: -1, ph: 0, rem: 9, auto: o.auto || 0, cols: o.colors || [0, 1, 2], dur: o.dur ?? 18, t0: -9 };
+  s.poke = w5_poke(x, y + 0.3, z, 3.6, (p) => g54_hit(s, p)); G.srcs.push(s); return s;
+}
+function g54_hit(s, p) {
+  if (time - s.t0 < 0.45) return; s.t0 = time;
+  if (s.lit <= 0 || s.auto) s.cur = s.auto ? s.cols[0] : 0; else s.cur = (s.cur + 1) % 3;
+  s.lit = s.dur; s.ph = 0; s.rem = s.auto;
+  const f = [523, 659, 784][s.cur]; snd(f, 0.5, 'sine', 0.07, 0.4); setTimeout(() => snd(f * 1.5, 0.4, 'triangle', 0.04), 90);
+  ring(s.x, s.y + 0.3, s.z, g54_COL[s.cur], 4.5, 0.6); fxSparkle(s.x, s.y + 2, s.z, [g54_COL[s.cur], 0xffffff], 14, 3, 0.9, 1.2);
+}
+function g54_ribbon(pts, c, srcs, o = {}) {
+  const G = L.g54, w = o.w ?? 3.4, S = [];
+  for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.1)); for (let k = 0; k < n; k++) { const t = k / n; S.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); } }
+  S.push(pts[pts.length - 1]);
+  const pos = [], col = [], idx = [], N = S.length;
+  for (let i = 0; i < N; i++) {
+    const a = S[Math.max(0, i - 1)], b = S[Math.min(N - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], d = Math.hypot(dx, dz) || 1, px = -dz / d * w / 2, pz = dx / d * w / 2, [x, y, z] = S[i], yy = y + 0.07;
+    // 0 gauche, 1 centre, 2 droite (chemin) ; 3 bas gauche, 4 bas droite (rideaux qui pendent)
+    pos.push(x - px, yy, z - pz, x, yy, z, x + px, yy, z + pz, x - px, yy - 3.4, z - pz, x + px, yy - 3.4, z + pz);
+    col.push(1, 1, 1, 0.5, 1, 1, 1, 0.95, 1, 1, 1, 0.5, 1, 1, 1, 0.0, 1, 1, 1, 0.0);
+    if (i < N - 1) { const o0 = i * 5, o1 = o0 + 5; idx.push(o0, o0 + 1, o1, o0 + 1, o1 + 1, o1, o0 + 1, o0 + 2, o1 + 1, o0 + 2, o1 + 2, o1 + 1, o0, o0 + 3, o1, o0 + 3, o1 + 3, o1, o0 + 2, o1 + 2, o0 + 4, o0 + 4, o1 + 2, o1 + 4); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); geo.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ color: g54_COL[c], vertexColors: true, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; world.add(mesh);
+  const cols = []; for (let i = 0; i < N; i += 2) { const q = S[i], e = { ice: o.ice }; if (o.ice === undefined) delete e.ice; const cc = addCol(q[0], q[1], q[2], w * 0.52, 0.5, e); cc.y0 = q[1]; moveCol(cc, q[0], -999, q[2]); cc.dx = cc.dy = cc.dz = 0; cols.push(cc); }
+  const r = { c, srcs, mat, mesh, cols, S, k: 0.14, solid: false, tw: 0 }; G.ribs.push(r); return r;
+}
+function g54_ribSet(r, want) { r.solid = want; for (const c of r.cols) { moveCol(c, c.x, want ? c.y0 : -999, c.z); c.dx = c.dy = c.dz = 0; } }
+function g54_step(t, dt) {
+  const G = L.g54;
+  for (const s of G.srcs) {
+    if (s.lit > 0) { s.lit -= dt; if (s.lit <= 0) { s.lit = 0; s.cur = -1; snd(330, 0.3, 'sine', 0.04, 0.5); } else if (s.auto) { s.ph += dt; s.cur = s.cols[Math.floor(s.ph / s.auto) % s.cols.length]; s.rem = s.auto - (s.ph % s.auto); } }
+    const on = s.lit > 0, cc = on ? g54_COL[s.cur] : 0x9db0e0, fl = on && !s.auto && s.lit < 2.5 && Math.sin(t * 24) > 0;
+    s.mat.color.setHex(cc); s.mat.emissive.setHex(cc); s.mat.emissiveIntensity = approach(s.mat.emissiveIntensity, on && !fl ? 0.95 : 0.1, dt * 6);
+    s.hal.material.color.setHex(cc); s.hal.material.opacity = approach(s.hal.material.opacity, on && !fl ? 0.75 : 0, dt * 6); s.rr.material.color.setHex(cc); s.rr.material.opacity = on ? 0.8 : 0.45;
+    s.gem.rotation.y += dt * (on ? 1.8 : 0.5); s.gem.position.y = 2 + Math.sin(t * 1.7 + s.x) * 0.15;
+  }
+  for (const r of G.ribs) {
+    const want = r.srcs.every(s => s.lit > 0 && s.cur === r.c) && (!r.cond || r.cond());
+    if (want !== r.solid) { g54_ribSet(r, want); if (want) { snd(500 + r.c * 120, 0.4, 'sine', 0.05, 1.6); fxSparkle(r.S[0][0], r.S[0][1] + 1, r.S[0][2], [g54_COL[r.c], 0xffffff], 10, 3, 0.8, 1); } }
+    const warn = want && r.srcs.some(s => s.auto ? s.rem < 1.3 : s.lit < 2.5), tgt = want ? (warn && Math.sin(t * 24) > 0 ? 0.35 : 0.85) : 0.13;
+    r.k = approach(r.k, tgt, dt * 3); r.mat.opacity = r.k + (want ? Math.sin(t * 3 + r.c) * 0.05 : 0);
+    if (want && Math.random() < dt * 5) { const q = r.S[(Math.random() * r.S.length) | 0]; fxSpark(q[0] + (Math.random() - 0.5) * 2, q[1] + 0.3, q[2], 0, 1.2, 0, g54_COL[r.c], 0.22, 0.9, 2, 0, 0); }
+  }
+}
+
+function buildLevel5d() {
+  w5_begin({ seed: 54 }); const G = g53_init(), A = g54_init();
+  const Y = 5.4, P = players, AZ = -304, BZ = -321, FXC = [0xffffff, 0xbfeaff, 0xffd98a, 0xc9b8ff, 0x42e890, 0xff6fbd];
+  L.powers = ['bulle', 'liane']; L.winPos = [0, Y + 0.1, -294];
+  const idleP = (p) => mode === 'solo' && p.id !== active;
+  const flies = (a) => a.forEach(([x, y, z]) => firefly(x, y, z));
+  const fan = (x, y, z) => { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.06), i * 110)); fxConfetti(x, y + 2, z, 30, 5, FXC); };
+  const st = { intro: false };
+
+  // ───────── 0 · Le départ et le premier prisme
+  w5_isle(0, 0, 0, 9, { cp: true });
+  const s1 = g54_src(0, 0, -4.2, { dur: 20 });
+  const r1 = g54_ribbon([[0, 0, -8.6], [1.8, 0, -17], [-1.8, 0, -25], [0, 0, -32.8]], 0, [s1]);
+  w5_tree(-6.8, 0, 1.2, 0.9); w5_tree(6.6, 0, -2.4, 0.85); w5_crystal(-7.6, 0, -4.4, 0.8); w5_rock(6.4, 0, 3.4, 0.6); w5_lantern(3.6, 0, -6, 0.3); w5_put('igloo', -5.2, 0, -2.4, 0.8, 0.5, { solid: [1.8, 2.2] });
+  w5_scatter(0, 0, 0, 9, 4, undefined, [[-5.2, -2.4, 2.6], [0, -4.2, 3.4]]);
+
+  // ───────── 1 · Deux rubans qui s'alternent (vert / violet), prisme qui tourne tout seul
+  w5_isle(0, 0, -40, 8, { cp: true });
+  const s2 = g54_src(0, 0, -43.6, { auto: 8, colors: [0, 1], dur: 40 });
+  const r2g = g54_ribbon([[-3.2, 0, -47.6], [-3.6, 0, -56], [-1.6, 0, -64], [0, 0, -71.4]], 0, [s2]);
+  const r2v = g54_ribbon([[3.2, 0, -47.6], [3.6, 0, -56], [1.6, 0, -64], [0, 0, -71.4]], 1, [s2]);
+  w5_tree(-6.6, 0, -37, 0.95); w5_tree(6.8, 0, -41, 0.9); w5_rock(-6, 0, -43, 0.7); w5_crystal(6.2, 0, -36, 0.9); w5_lantern(-3.5, 0, -34.5, 0);
+  w5_isle(0, 0, -76, 5, { cp: true, depth: 4 });
+  const s3 = g54_src(-1.2, 0, -77.4, { dur: 22 });
+  const r3 = g54_ribbon([[0, 0, -80.4], [2.6, 0, -88], [-2, 0, -96], [0, 0, -103.6]], 1, [s3], { ice: 0.6 });
+  w5_crystal(2.6, 0, -75, 0.8); w5_tree(3.4, 0, -78.6, 0.8);
+
+  // ───────── 2 · Le Plateau Glissant : glace, bourrasques, Ronchons costauds ; le prisme du fond ouvre le ruban rose
+  w5_isle(0, 0, -112, 9, { cp: true });
+  w5_tree(-6.6, 0, -108, 0.95); w5_tree(6.8, 0, -114, 0.9); w5_crystal(-6.4, 0, -116, 0.8); w5_lantern(3.4, 0, -120.2, Math.PI); w5_rock(6.6, 0, -108.4, 0.6);
+  g53_sign(-3.4, 0, -118, 0.3, 'wind');
+  w5_isle(0, 0, -146, 16, { cp: true, depth: 6 });
+  w5_rink(0, [[0, -146, 10.5], [-8, -140, 5.6], [8, -152, 5.6], [-6, -153, 4.4]]);
+  w5_snow(-2.6, 0, -156.6, 2.8); w5_snow(8.4, 0, -138.6, 2.2);
+  const gu1 = g53_gust({ x0: -17, x1: 17, z0: -163, z1: -129 }, [1, 0], 8, { act: 2.6, warn: 1.5, flags: [[-14.4, 0, -133.4], [14.2, 0, -159.4]] });
+  const gu2 = g53_gust({ x0: -9, x1: 9, z0: -187, z1: -163, y0: -2, y1: 4 }, [1, 0], 10, { act: 2.4, warn: 1.5, ofs: 3, flags: [[-5.4, 0, -165.5]] });
+  w5_rock(-10, 0, -150.4, 0.9); g53_shelter(-10, -150.4, 1.3, 7); w5_rock(5, 0, -134, 0.8); g53_shelter(5, -134, 1.2, 7); w5_rock(12.4, 0, -146, 0.8); g53_shelter(12.4, -146, 1.2, 7);
+  w5_tree(-14, 0, -140, 1); w5_tree(14, 0, -156, 0.95); w5_crystal(-14.4, 0, -150, 0.9); w5_crystal(14, 0, -136, 0.8); w5_lantern(0, 0, -132, 0);
+  const s4 = g54_src(-2.6, 0.2, -156.6, { dur: 30 });
+  const r4 = g54_ribbon([[-1, 0, -162], [-2.4, 0, -172], [2, 0, -180], [0, 0, -186.8]], 2, [s4], { ice: 0.6 });
+  const e1 = ronchon(4, 0.1, -142, 'm', 1, 6), e2 = ronchon(-5, 0.1, -148, 'c', 1, 5), e3 = ronchon(10, 0.1, -158, 't', 1, 5), e4 = ronchon(-9, 0.1, -158, 'c', 1, 4);
+
+  // ───────── 3 · La Falaise des Deux : bulle pour monter, liane pour ramener l'ami, ruban violet au sommet
+  w5_isle(0, 0, -194, 8, { cp: true, depth: 6 });
+  g53_sign(-4.4, 0, -198, 0.4, 'bubble');
+  w5_tree(-6, 0, -190.6, 0.95); w5_rock(5.8, 0, -192, 0.7); w5_crystal(-6.4, 0, -196.4, 0.9); w5_lantern(4.4, 0, -188.4, Math.PI);
+  w5_isle(4, Y, -211, 6, { cp: true, depth: 10 });
+  const s5 = g54_src(4, Y, -211.4, { dur: 30 });
+  const r5 = g54_ribbon([[4, Y, -216.6], [1, Y, -227], [-2, Y, -236], [0, Y, -243.6]], 1, [s5], { ice: 0.6 });
+  w5_tree(7.8, Y, -208.4, 0.85); w5_rock(0.6, Y, -209.6, 0.6); w5_crystal(8, Y, -213.4, 0.8);
+  w5_isle(-18, 1.5, -204, 3, { depth: 3 }); w5_isle(22, 2.4, -216, 3.4, { depth: 3 });
+
+  // ───────── 4 · Le Dernier Col : deux prismes roses à allumer ensemble, puis le grand ruban jusqu'à l'arène
+  w5_isle(0, Y, -250, 8, { cp: true, depth: 10 });
+  const s6a = g54_src(-5.4, Y, -252.4, { dur: 45 }), s6b = g54_src(5.4, Y, -252.4, { dur: 45 });
+  const r6 = g54_ribbon([[0, Y, -258.6], [-3, Y, -266], [3, Y, -274], [0, Y, -282.6]], 2, [s6a, s6b], { w: 4 });
+  const e5 = ronchon(2, Y + 0.1, -247, 'g', 2, 4), e6 = ronchon(-3, Y + 0.1, -255, 'c', 2, 3.5);
+  w5_tree(-6.6, Y, -246, 0.95); w5_tree(6.8, Y, -246.4, 0.9); w5_rock(0, Y, -256.4, 0.7); w5_crystal(-7, Y, -252, 0.9); w5_crystal(7.2, Y, -250, 0.9);
+  g53_sign(-3, Y, -245, -0.3, 'ball');
+
+  // ───────── 5 · L'arène du Grand Ronchon des Neiges
+  const AR = w5_isle(0, Y, AZ, 22, { depth: 14, drifts: false });
+  const entry = w5_pad(0, Y, -287, 2.6); entry.cp = true;
+  const rink = w5_rink(Y, [[0, -308.5, 8.5], ...[-12.5, 12.5].flatMap(x => [-292, -298, -304, -310, -314].map(z => [x, z, 3.2]))]);
+  w5_pad(0, Y, -294, 3.4);
+  const bl = [w5_block(-12.5, Y, -292), w5_block(12.5, Y, -292)], sl = [w5_slot(-12.5, Y, -313, { color: 0x6fd0ff }), w5_slot(12.5, Y, -313, { color: 0x6fd0ff })];
+  const plates = [plate(-9, Y + 0.05, -290, 0xff7a4a), plate(9, Y + 0.05, -290, 0xff7a4a)];
+  const pri = [[-18.4, -304, 0], [-8.5, -286, 1], [18.4, -304, 2]].map(([x, z, c]) => {
+    const g = new THREE.Group(); g.position.set(x, Y, z); world.add(g); M(cyl(1.5, 1.8, 0.3, 20), 0xb4c4ec, 0, 0.15, 0, g);
+    const gm = g54_gem(g, 2.0), o = { x, z, c, g, ...gm }; gm.mat.color.setHex(g54_COL[c]); gm.mat.emissive.setHex(g54_COL[c]); gm.mat.emissiveIntensity = 0.35; gm.hal.material.color.setHex(g54_COL[c]); gm.hal.material.opacity = 0.2;
+    o.poke = w5_poke(x, Y + 0.3, z, 3.4, (p) => bossStrikePrism(o)); return o;
+  });
+  const pillars = [[-7, -299], [7, -299], [0, -301.5]].map(([x, z]) => { w5_put('ice_crystal_a', x, Y, z, 1.7, 0.6); return addCol(x, Y + 2.6, z, 1.1, 2.6, {}); });
+  w5_tree(-19, Y, -296, 1.1); w5_tree(19, Y, -296, 1.1); w5_tree(-16.4, Y, -314, 1); w5_tree(16.4, Y, -314, 1); w5_crystal(-20, Y, -308, 1); w5_crystal(20, Y, -308, 1); w5_crystal(-9, Y, -322, 1); w5_crystal(9, Y, -322, 1);
+  w5_lantern(-5.4, Y, -284.6, 0); w5_lantern(5.4, Y, -284.6, 0);
+  // décor lointain
+  for (const [x, y, z, r] of [[-34, 2, -60, 6], [36, 3, -90, 6], [-36, 4, -190, 6], [38, 6, -230, 5], [-38, 8, -290, 6], [40, 9, -320, 6]]) { w5_isle(x, y, z, r, { solid: false }); w5_put('pine_snow_a', x - r * 0.3, y, z, 1); w5_put('pine_snow_b', x + r * 0.3, y, z + 1, 0.9); }
+
+  // ───────── lucioles (27, dont quelques cachées)
+  flies([[2, 1.6, -9], [-3, 1.6, -22], [3.6, 1.6, -30], [-6.8, 1.8, -42], [6.6, 1.8, -46], [-3.6, 1.6, -58], [3.6, 1.6, -58], [1.6, 1.6, -86], [-3, 1.6, -94], [-8, 1.8, -110],
+    [8, 1.8, -118], [-12, 1.6, -142], [11, 1.6, -150], [0, 1.6, -168], [3, 1.6, -178], [-5, 1.8, -192], [7, 1.8, -196], [6, Y + 1.6, -218], [-1, Y + 1.6, -234], [-6.4, Y + 1.8, -250],
+    [6.8, Y + 1.8, -249], [3, Y + 1.6, -270], [-14, Y + 1.8, -290], [14, Y + 1.8, -290], [-18, Y + 1.8, -318],
+    [-18, 4.2, -204], [22, 5.2, -216]]);   // les deux dernières, sur de petits îlots à l'écart
+
+  // ───────── LE GRAND RONCHON DES NEIGES
+  const boss = ronchon(0, Y, BZ, 'g', 99, 1); L.enemies.pop(); boss.g.scale.setScalar(6.5); boss.pips.forEach(p => { p.visible = false; }); boss.face = 0; boss.g.rotation.y = 0;
+  const bc = addCol(0, Y + 9, BZ, 3.9, 9, {});
+  const bs = { phase: 0, x: 0, z: BZ, shT: 5, shW: 0, shR: -1, emT: 2, plate: 0, seq: [0, 2, 1, 0], seqI: 0, hits: 0, ch: 'idle', cT: 1.5, dx: 0, dz: 1, hitCd: 0, hitT: 0, fin: false, finT: 0, fbT: 0, dancers: [], lastFw: 0, wet: 0 };
+  const gems = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(sphere(0.5, 14, 10), new THREE.MeshBasicMaterial({ color: 0x8aa0d8, transparent: true, opacity: 0.55 })); m.position.set((i - 1.5) * 1.5, Y + 11.4, BZ + 1); world.add(m); return m; });
+  const orbs = bs.seq.map((c, i) => { const m = new THREE.Mesh(sphere(0.42, 12, 8), new THREE.MeshBasicMaterial({ color: g54_COL[c], transparent: true, opacity: 0.3 })); m.position.set((i - 1.5) * 1.5, Y + 13.6, BZ + 1); m.visible = false; world.add(m); return m; });
+  const shock = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide })); shock.visible = false; shock.renderOrder = 3; world.add(shock);
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.4, depthWrite: false })); strip.visible = false; strip.renderOrder = 3; world.add(strip);
+  const embers = Array.from({ length: 5 }, () => { const g = new THREE.Group(), d = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.4, depthWrite: false })); g.add(d); g.visible = false; g.renderOrder = 3; world.add(g); return { g, d, on: false, t: 0, x: 0, z: 0 }; });
+  const hurtP = (p, fx, fz, kn = 8) => { if (p.down || p.inv > 0 || idleP(p)) return false; const d = Math.hypot(p.pos.x - fx, p.pos.z - fz) || 1; p.vel.x = (p.pos.x - fx) / d * kn; p.vel.z = (p.pos.z - fz) / d * kn; p.vel.y = 6; p.grounded = false; p.ground = null; p.knock = 0.3; p.dashT = 0; damage(p); return true; };
+  const targetP = () => { const c = P.filter(p => !p.down && !idleP(p)); return c.sort((a, b) => Math.hypot(a.pos.x - bs.x, a.pos.z - bs.z) - Math.hypot(b.pos.x - bs.x, b.pos.z - bs.z))[0] || P[0]; };
+  const setBoss = (x, z) => { bs.x = x; bs.z = z; boss.g.position.set(x, Y, z); moveCol(bc, x, Y + 9, z); };
+  const checkpoint = () => { const pg = { x: 0, top: Y, z: -292, r: 3 }; L.cpG = pg; L.cpS = cpSnap(pg); };
+  const tint = (c, k) => { boss.mat.emissive.setHex(c); boss.mat.emissiveIntensity = k; };
+  const phaseTo = (n) => {
+    bs.phase = n; bs.shW = 0; bs.shR = -1; bs.shT = 6; bs.emT = 2.5; bs.ch = 'idle'; bs.cT = 1.8; bs.hitCd = 0; shock.visible = false; strip.visible = false; embers.forEach(e => { e.on = false; e.g.visible = false; });
+    orbs.forEach(o => { o.visible = n === 3; }); tint(n === 2 ? 0xff3a10 : 0xffffff, n === 2 ? 0.4 : 0);
+    if (n > 1 && n <= 5) { fan(0, Y + 6, BZ + 3); gems[n - 2].material.color.setHex(0xffe45c); gems[n - 2].material.opacity = 1; boom(0.12, 0.5, 300); shake(0.2); checkpoint(); }
+    if (n === 5) laughStart();
+  };
+  const laughStart = () => {
+    bs.fin = true; bs.finT = 0; boss.brows.visible = false; boss.flower.visible = true; boss.mouth.rotation.z = Math.PI; boss.mouth.position.y = 0.6; tint(0xffd0e0, 0.25); gems.forEach(g => g.material.color.setHex(0xffe45c));
+    setBoss(0, BZ); [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), 150 + i * 120));
+  };
+  const spawnDancers = () => {
+    const kinds = ['p', 'm', 'c', 't', 'g', 'p', 'm', 'c', 't', 'g'];
+    kinds.forEach((k, i) => { const a = i / kinds.length * 6.283, x = Math.sin(a) * 9.2, z = -295 + Math.cos(a) * 9.2 + 0, e = ronchon(x, Y + 0.1, z, k, 77, 0.3);
+      e.calm = true; e.brows.visible = false; e.flower.visible = true; e.mouth.rotation.z = Math.PI; e.mouth.position.y = 0.6; bs.dancers.push({ e, a }); puff(x, Y + 1, z, [0xff9fcf, 0xffe97a, 0x9be8a8, 0x8fcfff], 12, 3, 3, 0.8, 1.2); });
+  };
+  function bossStrikePrism(o) {
+    const f = [523, 659, 784][o.c]; snd(f, 0.45, 'sine', 0.07, 0.3); ring(o.x, Y + 0.3, o.z, g54_COL[o.c], 4, 0.6); fxSparkle(o.x, Y + 2, o.z, [g54_COL[o.c], 0xffffff], 10, 3, 0.8, 1.1);
+    if (bs.phase !== 3) return; if (time - (o.t0 || -9) < 0.5) return; o.t0 = time;
+    if (bs.seq[bs.seqI] === o.c) { orbs[bs.seqI].material.opacity = 1; orbs[bs.seqI].scale.setScalar(1.35); bs.seqI++; fxStars(o.x, Y + 3, o.z, 5, [g54_COL[o.c], 0xffffff]); if (bs.seqI >= 4) setTimeout(() => { if (bs.phase === 3) phaseTo(4); }, 500); }
+    else if (bs.seqI > 0 || true) { bs.seqI = 0; orbs.forEach(q => { q.material.opacity = 0.3; q.scale.setScalar(1); }); snd(150, 0.4, 'sawtooth', 0.06, 0.5); bs.shW = 1.0; bs.shR = -1; boss.sq = 1; }
+  }
+  L.onStrike = (p) => {
+    w5_strike(p); g53_strike(p);
+    if (bs.phase === 4 && bs.ch === 'dizzy' && bs.hitCd <= 0 && !p.down && Math.hypot(p.pos.x - bs.x, p.pos.z - bs.z) < 8.2 && Math.abs(p.pos.y - Y) < 2.5) {
+      bs.hitCd = 1.2; bs.hits++; boss.sq = 1; bs.hitT = 0.5; snd(660 + bs.hits * 130, 0.3, 'sine', 0.08, 1.4); fxSparkle(bs.x, Y + 7, bs.z, [0xffe45c, 0xff9fcf, 0xffffff], 18, 5, 0.9, 1.5); ring(bs.x, Y + 0.2, bs.z, 0xffe45c, 8, 0.6);
+      if (bs.hits >= 3) phaseTo(5); }
+  };
+  L.k54 = { bs, phaseTo, bl, sl, plates, pri };   // accès pour les essais
+  const slotsOn = () => sl[0].on && sl[1].on;
+
+  g53_flagsBuild();
+  w5_end();
+
+  // ───────── indices
+  L.hintFn = () => {
+    const p = mode === 'solo' ? P[active] : P.reduce((a, b) => (a.down ? b : b.down ? a : a.pos.z < b.pos.z ? a : b)), z = p.pos.z;
+    if (bs.fin) return 'Le Grand Ronchon rit aux éclats ! Allez au cercle de lumière, tous les deux.';
+    if (z < -283) {
+      if (bs.phase <= 1) return slotsOn() ? 'Bravo ! Le Grand Ronchon se rafraîchit.' : 'Poussez les blocs de glace tout droit, par derrière, jusque dans les encoches bleues : de l\'eau pour le calmer. Sautez par-dessus ses ondes de choc !';
+      if (bs.phase === 2) return 'Des braises ! Posez-vous chacun sur une dalle orange et tenez bon (esquivez les cercles rouges, puis revenez).';
+      if (bs.phase === 3) return 'Frappez les prismes (tourbillon G) dans l\'ordre des couleurs au-dessus de sa tête. Une erreur et on recommence.';
+      return bs.ch === 'dizzy' ? 'Il est étourdi : vite, un tourbillon (G) tout près de lui !' : 'Il fonce sur vous ! Placez-vous derrière un pilier de glace pour qu\'il s\'y cogne, puis calmez-le.';
+    }
+    if (z < -242 && p.pos.y > 3) return (s6a.lit > 0 && s6b.lit > 0 && s6a.cur === 2 && s6b.cur === 2) ? 'Les deux prismes brillent en rose : traversez le grand ruban, vite !' : 'Deux prismes : chacun doit briller en ROSE (un tourbillon par couleur : vert, violet, rose). Un héros par prisme, puis le ruban s\'allume.';
+    if (z < -190 && p.pos.y > 3) return s5.lit > 0 && s5.cur === 1 ? 'Le ruban violet est allumé : traversez !' : 'Le prisme du sommet : deux tourbillons pour le violet. (Tourbillon = touche G.)';
+    if (z < -186) return p.pos.y > 3 ? 'Liane : ramène ton ami jusqu\'à toi !' : 'Trop haut ! Pim enferme Lou dans une bulle pour la faire monter, puis Lou ramène Pim avec la liane.';
+    if (z < -128) return r4.solid ? 'Le ruban rose brille : traversez entre deux bourrasques !' : 'Le prisme rose est au fond du plateau, près de la neige. Un tourbillon, trois pour la couleur rose. Les rafales poussent sur la glace : abritez-vous derrière les rochers.';
+    if (z < -78) return r3.solid ? 'Ce ruban est violet : traversez !' : 'Ce ruban est violet : tourbillonnez deux fois le prisme pour passer du vert au violet.';
+    if (z < -40) return 'Deux rubans se relaient (vert puis violet) : prenez celui qui brille, il clignote avant de s\'éteindre.';
+    return 'Tourbillon (touche G) près du prisme : il s\'allume en vert et fait apparaître un ruban d\'aurore solide.';
+  };
+
+  // ───────── retour en arrière
+  L.snap = () => ({ w5: r3_w5Snap(), srcs: A.srcs.map(s => ({ lit: s.lit, cur: s.cur, ph: s.ph, rem: s.rem })), bs: { phase: bs.phase, plate: bs.plate, seqI: bs.seqI, hits: bs.hits }, st: { ...st } });
+  L.restore = (q) => {
+    r3_w5Restore(q.w5); Object.assign(st, q.st);
+    A.srcs.forEach((s, i) => { const o = q.srcs[i]; s.lit = o.lit; s.cur = o.cur; s.ph = o.ph; s.rem = o.rem; });
+    for (const r of A.ribs) { const want = r.srcs.every(s => s.lit > 0 && s.cur === r.c) && (!r.cond || r.cond()); g54_ribSet(r, want); r.k = want ? 0.85 : 0.13; r.mat.opacity = r.k; }
+    bs.phase = q.bs.phase; bs.plate = q.bs.plate; bs.seqI = q.bs.seqI; bs.hits = q.bs.hits; bs.fin = false; bs.shW = 0; bs.shR = -1; bs.shT = 6; bs.emT = 2.5; bs.ch = 'idle'; bs.cT = 1.8; bs.hitCd = 0; bs.hitT = 0;
+    shock.visible = false; strip.visible = false; embers.forEach(e => { e.on = false; e.g.visible = false; }); setBoss(0, BZ); boss.brows.visible = true; boss.flower.visible = false; boss.mouth.rotation.z = 0; boss.mouth.position.y = 0.52;
+    orbs.forEach((o, i) => { o.visible = bs.phase === 3; o.material.opacity = i < bs.seqI ? 1 : 0.3; o.scale.setScalar(1); });
+    gems.forEach((g, i) => { const on = bs.phase - 2 >= i && bs.phase > 1; g.material.color.setHex(on ? 0xffe45c : 0x8aa0d8); g.material.opacity = on ? 1 : 0.55; }); tint(bs.phase === 2 ? 0xff3a10 : 0xffffff, bs.phase === 2 ? 0.4 : 0);
+  };
+
+  // ───────── mise à jour : arène et boss
+  L.update = (dt) => {
+    const t = time, tg = targetP();
+    if (!L.done) ronFace(boss, tg, dt, bs.fin);
+    boss.rig.scale.set(1 + Math.sin(t * 2) * 0.012, 1 + Math.sin(t * 2) * 0.02 - (boss.sq || 0) * 0.1, 1); boss.sq = Math.max(0, (boss.sq || 0) - dt * 2.5);
+    gems.forEach(g => { g.rotation.y += dt; g.position.y = Y + 11.4 + Math.sin(t * 2 + g.position.x) * 0.15; });
+    orbs.forEach((o, i) => { o.position.y = Y + 13.6 + Math.sin(t * 2.4 + i) * 0.2; o.scale.setScalar(approach(o.scale.x, 1, dt * 3)); });
+    if (bs.phase === 0 && !bs.fin && P.some(p => p.pos.z < -284 && p.grounded)) { phaseTo(1); snd(110, 0.9, 'sawtooth', 0.07, 0.6); shake(0.3); }
+    const live = bs.phase >= 1 && !bs.fin;
+    if (live) {
+      // ondes de choc (phases 1 et 3)
+      if (bs.phase === 1 || bs.phase === 3) {
+        if (bs.shW <= 0 && bs.shR < 0) { bs.shT -= dt; if (bs.shT <= 0) { bs.shW = 1.3; snd(90, 0.9, 'sawtooth', 0.06, 0.5); } }
+        if (bs.shW > 0) { bs.shW -= dt; boss.sq = 1; shock.visible = true; shock.material.opacity = 0.35 + 0.3 * Math.sin(t * 30); shock.scale.setScalar(4.2 + (1.3 - bs.shW) * 0.4); shock.position.set(bs.x, Y + 0.15, bs.z); if (bs.shW <= 0) { bs.shR = 3.6; bs.shT = 8; boom(0.12, 0.4, 250); shake(0.25); } }
+        else if (bs.shR >= 0) { bs.shR += dt * 9; shock.visible = true; shock.material.opacity = 0.85; shock.scale.setScalar(bs.shR); shock.position.set(bs.x, Y + 0.15, bs.z);
+          for (const p of P) if (!p.down && Math.abs(Math.hypot(p.pos.x - bs.x, p.pos.z - bs.z) - bs.shR) < 0.8 && p.pos.y < Y + 0.9) hurtP(p, bs.x, bs.z, 7);
+          if (bs.shR > 42) { bs.shR = -1; shock.visible = false; } }
+      }
+      // phase 1 : deux blocs dans deux encoches
+      if (bs.phase === 1 && slotsOn() && !bs.fin) { for (const s of sl) { ring(s.x, Y + 0.3, s.z, 0x6fd0ff, 6, 0.8); puff(s.x, Y + 2, s.z, [0xbfeaff, 0x6fd0ff, 0xffffff], 24, 5, 9, 1, 1.4); } phaseTo(2); }
+      // phase 2 : braises, deux dalles tenues ensemble
+      if (bs.phase === 2) {
+        const both = plates[0].pressed && plates[1].pressed; if (both) bs.plate += dt; bs.plate = Math.min(7, bs.plate);
+        tint(0xff3a10, 0.25 + 0.25 * Math.sin(t * 4) + bs.plate / 7 * 0.0);
+        bs.emT -= dt; if (bs.emT <= 0) { bs.emT = 1.7; const pl = P.filter(p => !p.down && !idleP(p)), p = pl[(Math.random() * pl.length) | 0]; const e = embers.find(q => !q.on); if (p && e) { e.on = true; e.t = 1.4; e.x = p.pos.x; e.z = p.pos.z; e.g.position.set(e.x, Y + 0.2, e.z); e.g.visible = true; snd(700, 0.8, 'sine', 0.03, -0.6); } }
+        for (const e of embers) if (e.on) { e.t -= dt; e.d.material.opacity = 0.25 + (1.4 - e.t) * 0.35 + Math.sin(t * 28) * 0.1; if (e.t < 0.5) fxSpark(e.x + (Math.random() - 0.5), Y + 0.3 + e.t * 10, e.z + (Math.random() - 0.5), 0, -2, 0, 0xffa030, 0.35, 0.3, 2, 0, 0);
+          if (e.t <= 0) { e.on = false; e.g.visible = false; puff(e.x, Y + 0.4, e.z, [0xffd24a, 0xff7a1c, 0xffffff], 14, 4, 4, 0.6, 1.2); snd(180, 0.25, 'sawtooth', 0.05, 0.5); shake(0.1); for (const p of P) if (!p.down && p.pos.y < Y + 1.2 && Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < 2.4) hurtP(p, e.x, e.z, 6); } }
+        if (bs.plate >= 7) phaseTo(3);
+      }
+      // phase 4 : charges sur la glace, piliers, étourdissement
+      if (bs.phase === 4) {
+        bs.hitCd -= dt; bs.cT -= dt;
+        if (bs.ch === 'idle') { const hx = approach(bs.x, 0, dt * 5), hz = approach(bs.z, BZ, dt * 5); setBoss(hx, hz); if (bs.cT <= 0) { const d = Math.hypot(tg.pos.x - bs.x, tg.pos.z - bs.z) || 1; bs.dx = (tg.pos.x - bs.x) / d; bs.dz = (tg.pos.z - bs.z) / d; bs.ch = 'warn'; bs.cT = 1.5; snd(120, 1.2, 'sawtooth', 0.06, 0.5); } }
+        else if (bs.ch === 'warn') { boss.sq = 1; strip.visible = true; strip.position.set(bs.x, Y + 0.2, bs.z); strip.rotation.y = Math.atan2(bs.dx, bs.dz) + Math.PI; strip.scale.set(1, 1, 36); strip.material.opacity = 0.25 + 0.2 * Math.sin(t * 24); if (bs.cT <= 0) { bs.ch = 'go'; bs.cT = 0; bs.trav = 0; strip.visible = false; snd(80, 0.6, 'sawtooth', 0.08, 1.8); } }
+        else if (bs.ch === 'go') {
+          const sp = 17 * dt; bs.trav += sp; const nx = bs.x + bs.dx * sp, nz = bs.z + bs.dz * sp; let hit = false;
+          for (const c of pillars) if (Math.hypot(nx - c.x, nz - c.z) < 4.0 + c.r) hit = true;
+          if (Math.hypot(nx, nz - AZ) > 19.5 || bs.trav > 38) { hit = true; bs.tired = true; }
+          if (!hit) setBoss(nx, nz); else { bs.ch = 'dizzy'; bs.cT = bs.tired ? 3 : 6; bs.hitT = 0; shake(0.35); boom(0.2, 0.5, 200); snd(150, 0.5, 'square', 0.07, 0.4); puff(bs.x + bs.dx * 3, Y + 2, bs.z + bs.dz * 3, [0xffffff, 0xbfeaff], 26, 6, 4, 0.8, 1.6); fxStars(bs.x, Y + 9.4, bs.z, 6, [0xffe45c, 0xffffff]); bs.tired = false; }
+          for (const p of P) if (!p.down && p.pos.y < Y + 1.5 && Math.hypot(p.pos.x - bs.x, p.pos.z - bs.z) < 4.5) hurtP(p, bs.x, bs.z, 9);
+        } else if (bs.ch === 'dizzy') { boss.sq = 0; boss.rig.rotation.z = Math.sin(t * 9) * 0.07; if (Math.random() < dt * 8) fxStars(bs.x + (Math.random() - 0.5) * 4, Y + 9.6, bs.z + (Math.random() - 0.5) * 4, 1, [0xffe45c]); if (bs.cT <= 0) { bs.ch = 'idle'; bs.cT = 1.6; boss.rig.rotation.z = 0; } }
+        if (bs.ch !== 'dizzy') boss.rig.rotation.z = 0;
+      }
+    }
+    // fête : le Grand Ronchon éclate de rire, les Ronchons dansent, feu d'artifice
+    if (bs.fin) {
+      bs.finT += dt; boss.rig.position.y = Math.abs(Math.sin(bs.finT * 7)) * 0.18; boss.rig.rotation.z = Math.sin(bs.finT * 12) * 0.05;
+      if (bs.finT > 1.6 && !bs.dancers.length) { spawnDancers(); fan(0, Y + 3, -295); }
+      for (const d of bs.dancers) { d.a += dt * 0.5; const e = d.e, x = Math.sin(d.a) * 9.2, z = -295 + Math.cos(d.a) * 9.2; e.x = x; e.z = z; e.wx = x; e.wz = z; e.hx = x; e.hz = z; e.y = Y + Math.abs(Math.sin(bs.finT * 5 + d.a * 3)) * 0.5; e.g.position.set(x, e.y, z); e.g.rotation.y = d.a + 3.1; }
+      if (bs.finT > 2 && bs.finT - bs.lastFw > 0.7) { bs.lastFw = bs.finT; const x = (Math.random() - 0.5) * 36, z = -296 + (Math.random() - 0.5) * 24, y = Y + 14 + Math.random() * 8, c = FXC[(Math.random() * FXC.length) | 0]; fxSparkle(x, y, z, [c, 0xffffff, 0xffe45c], 36, 9, 1.4, 1.7); ring(x, y, z, c, 7, 0.8); boom(0.06, 0.4, 400); snd(900 + Math.random() * 500, 0.5, 'sine', 0.04, -1); }
+      if (bs.finT > 2.5 && !L.done && atGoal(0, Y + 0.1, -294, 3)) { L.done = true; L.winText = 'Le Grand Ronchon des Neiges rit, et la grogne s\'envole de toutes les montagnes ! Tous les Ronchons dansent avec vous. Merci, Pim et Lou : vous avez ramené la bonne humeur dans tout le pays !'; }
+    }
+  };
+
+  // ───────── solution automatique (?test=20)
+  const walk = async (T, i, list, ms = 4200) => { for (const [x, z] of list) { const ok = await T.aller(i, x, z, ms); (window.__dbg ||= []).push([i, x, z, ok, +P[i].pos.y.toFixed(1), +P[i].pos.z.toFixed(1), A.ribs.map(r => r.solid ? 1 : 0).join(''), A.srcs.map(s => s.lit.toFixed(0) + '/' + s.cur).slice(-2).join(' ')]); if (!ok) T.log('pas atteint ' + x + ',' + z); } };
+  const strike = async (T, i, n = 1) => { await T.perso(i); for (let k = 0; k < n; k++) { await T.touche("KeyG", 140); await T.attendre(950); } };
+  const god = (T) => { T.p.forEach(p => { p.inv = 3; }); };
+  const push = async (T, i, b) => { for (let k = 0; k < 8 && !b.slot; k++) { await T.perso(i); T.tp(i, b.x, Y, b.z + 3); await T.attendre(500); T.tenir('KeyW'); await T.jusqua(() => b.moving || b.slot, 1500); T.lacher('KeyW'); await T.jusqua(() => !b.moving, 5000); if (b.slot) break; if (!b.moving) { b.reset(); } } };
+  L.solution = [
+    { nom: '1 · Premier prisme : ruban vert', jouer: async (T) => { T.tp(1, 3, 0, -2); await T.attendre(200); await T.aller(0, 0, -6.5, 3000); await strike(T, 0, 1); await walk(T, 0, [[0, -9.5], [1.8, -17], [-1.8, -25], [0, -33], [0, -38]], 5000); }, ok: () => P[0].pos.z < -34 },
+    { nom: '2 · Deux rubans qui s\'alternent', jouer: async (T) => { T.tp(1, 0, 0, -38); await T.attendre(300); await T.aller(0, 0, -41.5, 3000); await strike(T, 0, 1);
+      for (let k = 0; k < 2; k++) { const rb = s2.cur === 0 ? [[-3.2, -47.6], [-3.6, -56], [-1.6, -64], [0, -71.4], [0, -75]] : [[3.2, -47.6], [3.6, -56], [1.6, -64], [0, -71.4], [0, -75]]; if (k === 0) await walk(T, 0, rb, 4500); } }, ok: () => P[0].pos.z < -72 },
+    { nom: '3 · Ruban violet (deux tourbillons)', jouer: async (T) => { T.tp(1, 0, 0, -75); await T.attendre(300); await T.aller(0, -1.2, -75.5, 3000); await strike(T, 0, 2); await walk(T, 0, [[0, -81], [2.6, -88], [-2, -96], [0, -104], [0, -108]], 5000); }, ok: () => P[0].pos.z < -105 },
+    { nom: '4 · Plateau glissant : prisme rose et ruban', jouer: async (T) => { T.tp(1, 0, 0, -110); T.tp(0, 0, 0, -112); await T.attendre(300); T.calmer(); T.tp(0, -2.6, 0.2, -154.4); await T.attendre(400); await strike(T, 0, 3);
+      await T.jusqua(() => gu2.ph > 1.5 && gu2.ph < 2.6, 12000); T.tp(0, -1, 0.2, -161); await walk(T, 0, [[-2.4, -172], [2, -180], [0, -187], [0, -192]], 5000); }, ok: () => P[0].pos.z < -188 },
+    { nom: '5a · Falaise : bulle puis liane', jouer: async (T) => { T.tp(0, -1, 0.1, -196); T.tp(1, 1, 0.1, -199.5); await T.attendre(500); await T.perso(0); await T.touche('KeyF'); await T.jusqua(() => P[1].bubble > 0, 1500);
+      await T.perso(1); T.tenir('KeyW'); await T.jusqua(() => P[1].pos.z < -205.6 || P[1].bubble <= 0, 3500); T.lacher('KeyW'); T.tenir('KeyD'); await T.attendre(300); T.lacher('KeyD'); await T.touche('Space', 150); await T.jusqua(() => P[1].grounded && P[1].pos.y > 5, 4000);
+      await T.aller(1, 4, -208.4, 3000); await T.touche('KeyF'); }, ok: () => P[1].pos.y > 5 && P[0].pos.y > 5 },
+    { nom: '5b · Falaise : prisme violet et ruban', jouer: async (T) => { await T.aller(1, 4, -209.4, 3000); await strike(T, 1, 2); await walk(T, 1, [[4, -217.6], [1, -227], [-2, -236], [0, -244], [0, -247]], 5000); }, ok: () => P[1].pos.z < -244 },
+    { nom: '6 · Dernier Col : deux prismes roses', jouer: async (T) => { T.tp(0, -5, Y, -250); T.tp(1, 5, Y, -250); await T.attendre(300); T.calmer();
+      await T.aller(0, -5.4, -250.8, 3000); await strike(T, 0, 3); await T.aller(1, 5.4, -250.8, 3000); await strike(T, 1, 3);
+      T.tp(1, 0, Y, -259.5); await walk(T, 1, [[-3, -266], [3, -274], [0, -283], [0, -287]], 5000); T.tp(0, 0, Y, -259.5); await walk(T, 0, [[-3, -266], [3, -274], [0, -283], [0, -287]], 5000); }, ok: () => P[0].pos.z < -284 && P[1].pos.z < -284 },
+    { nom: '7 · Boss phase 1 : blocs dans les encoches', jouer: async (T) => { clearInterval(window.__god); window.__god = setInterval(() => god(T), 80); T.tp(0, -8, Y, -288); T.tp(1, 8, Y, -288); await T.attendre(500); await push(T, 0, bl[0]); await push(T, 1, bl[1]); }, ok: () => bs.phase >= 2 },
+    { nom: '8 · Boss phase 2 : deux dalles', jouer: async (T) => { god(T); await T.aller(0, -9, -290, 4000); await T.aller(1, 9, -290, 4000); await T.jusqua(() => { god(T); return bs.phase >= 3; }, 14000); }, ok: () => bs.phase >= 3 },
+    { nom: '9 · Boss phase 3 : prismes dans l\'ordre', jouer: async (T) => { god(T); for (const c of bs.seq) { const o = pri[c]; await T.perso(0); T.tp(0, o.x + 1.5, Y, o.z + 1); await T.attendre(300); await T.touche('KeyG', 140); await T.attendre(700); god(T); } }, ok: () => bs.phase >= 4 },
+    { nom: '10 · Boss phase 4 : derrière les piliers', jouer: async (T) => { await T.perso(0); const spots = [[7, -299], [-7, -299], [0, -301.5]];
+      for (let k = 0; k < 3 && bs.phase === 4; k++) { const [px, pz] = spots[k], ux = px - 0, uz = pz - BZ, l = Math.hypot(ux, uz), hx = px + ux / l * 2.4, hz = pz + uz / l * 2.4; god(T); T.tp(0, hx, Y, hz); T.tp(1, 0, Y, -286); await T.jusqua(() => bs.ch === 'dizzy' || bs.phase !== 4, 14000); god(T);
+        await T.aller(0, bs.x + (hx > bs.x ? 3 : -3), bs.z + 5.4, 4000); await T.touche('KeyG', 140); await T.attendre(1400); } }, ok: () => bs.fin },
+    { nom: '11 · Final : le cercle de lumière', jouer: async (T) => { await T.jusqua(() => bs.finT > 3, 8000); T.tp(0, -1, Y, -294); T.tp(1, 1, Y, -294); await T.attendre(1500); }, ok: () => L.done },
+  ];
+  { const from = +new URLSearchParams(location.search).get('from') || 0; if (from) L.solution = L.solution.slice(from); }   // essais : ?from=6 saute les premières étapes
+}
+/* ── NIVEAU 5-4 : fin ── */
+/* ── NIVEAU 1-3 : début ── */
+/* ============================================================
+   NIVEAU 1-3 — La Ronde des Moulins  (monde 1 : Les Jardins du Ciel · pouvoirs : Arrosoir / Rayon de soleil)
+   Mécanique propre au niveau : les MOULINS. Un coup de tourbillon (G) près d'un moulin fait tourner sa roue quelques secondes ;
+   un moulin qui tourne entraîne un pont-levis, un nuage-ascenseur, un pont de graines de pissenlit, la grande fleur d'arrivée.
+   Briques locales préfixées g13_ ; l'état vit dans L.g13.
+   ============================================================ */
+function g13_init() { return (L.g13 = { mills: [], seen: {} }); }
+
+/** Moulin : g13_mill(x, y, z, {s, rot, R, dur}) → m. m.spin = secondes de rotation restantes ; m.hit() lance la roue. */
+function g13_mill(x, y, z, o = {}) {
+  const G = L.g13, s = o.s ?? 1.25, rot = o.rot ?? 0, R = o.R ?? 4.6;
+  const m = { x, y, z, s, R, dur: o.dur ?? 10, spin: 0, w: 0, ang: 0, blades: null, hx: x + Math.sin(rot) * 1.8 * s, hy: y + 3.75 * s, hz: z + Math.cos(rot) * 1.8 * s };
+  const g = prop('windmill', x, y, z, { s, rot, solid: [1.45 * s, 3.2 * s] });
+  if (g) { const b = prop('windmill_blades', 0, 0, 0, { parent: g }); if (b) { b.position.set(0, 3.75, 1.8); m.blades = b; } }
+  else {   // secours si la bibliothèque est absente
+    const t = new THREE.Group(); t.position.set(x, y, z); t.rotation.y = rot; t.scale.setScalar(s); world.add(t);
+    M(cyl(0.9, 1.3, 3.2, 10), 0xfff3e0, 0, 1.6, 0, t, 0.05); M(new THREE.ConeGeometry(1.2, 1.3, 10), 0xff7f9f, 0, 3.8, 0, t, 0.05);
+    const b = new THREE.Group(); b.position.set(0, 3.4, 1.3); t.add(b);
+    for (let k = 0; k < 4; k++) { const a = new THREE.Group(); a.rotation.z = k * Math.PI / 2; b.add(a); M(new THREE.BoxGeometry(0.5, 2.2, 0.1), 0xffffff, 0, 1.4, 0, a, 0.04); }
+    m.blades = b; addCol(x, y + 3.2 * s, z, 1.3 * s, 3.2 * s);
+  }
+  // cercle au sol : l'endroit où donner le coup de tourbillon
+  const rm = basic(0xffd54a, { transparent: true, opacity: 0.4, depthWrite: false });
+  M(new THREE.TorusGeometry(R * 0.72, 0.09, 6, 44), rm, x, y + 0.1, z, world, 0, false).rotation.x = Math.PI / 2;
+  m.hit = () => {
+    const was = m.spin > 0; m.spin = m.dur;
+    ring(x, y + 0.2, z, 0xffd54a, R * 1.1, 0.6); puff(m.hx, m.hy, m.hz, [0xffffff, 0xffe08a, 0xbfeaff], 14, 4, 3, 0.8, 1.4);
+    snd(was ? 600 : 420, 0.25, 'triangle', 0.06, 1.8); if (!was) setTimeout(() => snd(640, 0.3, 'sine', 0.05, 1.4), 120);
+  };
+  L.tick.push((t, dt) => {
+    m.spin = Math.max(0, m.spin - dt); m.w = approach(m.w, m.spin > 0 ? 3.4 : 0, dt * (m.spin > 0 ? 3 : 0.9)); m.ang += m.w * dt;
+    if (m.blades) m.blades.rotation.z = -m.ang;
+    const on = m.spin > 0; rm.opacity = on ? 0.85 : 0.38 + Math.sin(t * 2.5 + x) * 0.12; rm.color.setHex(on && m.spin < 2.5 && Math.sin(t * 18) > 0 ? 0xff8a6a : on ? 0xfff09a : 0xffd54a);
+    if (on && Math.random() < dt * 5) fxSparkle(m.hx + (Math.random() - 0.5) * 3, m.hy + (Math.random() - 0.5) * 3, m.hz + 0.6, [0xffffff, 0xffe08a], 1, 1, 0.8, 0.9);
+  });
+  G.mills.push(m); return m;
+}
+function g13_strike(p) {
+  for (const m of L.g13.mills) if (p.pos.y - m.y > -1.6 && p.pos.y - m.y < 3.4 && Math.hypot(p.pos.x - m.x, p.pos.z - m.z) < m.R) m.hit();
+}
+
+/** Nuage-ascenseur (collider cylindrique mobile). l.set(k 0..1) */
+function g13_lift(x, z, yLo, yHi, r = 2.2, glowCol = 0x9fe0ff) {
+  const g = new THREE.Group(); world.add(g); g.position.set(x, yLo, z);
+  M(cyl(r, r * 0.88, 0.5, 22), 0xffffff, 0, -0.25, 0, g, 0.04);
+  for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + 0.3; M(sphere(1, 10, 8), k % 2 ? 0xffffff : 0xf3f8ff, Math.cos(a) * r * 0.86, -0.32 - (k % 3) * 0.1, Math.sin(a) * r * 0.86, g, 0.04).scale.set(0.8, 0.55, 0.8); }
+  M(new THREE.TorusGeometry(r * 0.78, 0.07, 6, 30), basic(glowCol, { transparent: true, opacity: 0.85 }), 0, 0.03, 0, g, 0, false).rotation.x = Math.PI / 2;
+  const col = addCol(x, yLo, z, r, 0.6), l = { g, col, x, z, yLo, yHi, k: 0 };
+  l.set = (k) => { l.k = k; const top = lerp(yLo, yHi, smooth(clamp(k, 0, 1))); moveCol(col, x, top, z); g.position.set(x, top, z); };
+  return l;
+}
+
+/** Plate-forme-pissenlit (apparaît / disparaît) : p.set(k 0..1) */
+function g13_dande(x, y, z, r = 2.0) {
+  const g = new THREE.Group(); world.add(g); g.position.set(x, y, z);
+  M(sphere(1, 14, 10), 0xffffff, 0, -0.3, 0, g, 0.05).scale.set(r, 0.5, r);
+  for (let k = 0; k < 12; k++) { const a = k * 2.4, d = 0.3 + (k % 4) * 0.35; M(sphere(0.2, 6, 5), k % 3 ? 0xfff6d0 : 0xffe08a, Math.cos(a) * d * r * 0.6, 0.12, Math.sin(a) * d * r * 0.6, g, 0, false); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; M(sphere(0.35, 8, 6), 0xf6f6ff, Math.cos(a) * r * 0.85, -0.35, Math.sin(a) * r * 0.85, g, 0.04); }
+  M(cyl(0.08, 0.12, 5, 6), COL.leaf, 0, -3.1, 0, g, 0);
+  const col = addCol(x, -999, z, r * 0.92, 0.5), p = { g, col, x, y, z, k: 0, on: false };
+  p.set = (k, quiet) => {
+    p.k = k; const s = Math.max(0.01, k); g.scale.set(s, s, s); g.visible = k > 0.02; const on = k > 0.85; moveCol(col, x, on ? y : -999, z);
+    if (on && !p.on && !quiet) { fxSparkle(x, y + 0.4, z, [0xffffff, 0xfff09a], 10, 3, 0.8, 1.1); snd(700 + (z % 5) * 40, 0.12, 'sine', 0.04, 1.3); }
+    p.on = on;
+  };
+  p.set(0, true); return p;
+}
+
+function buildLevel1c() {
+  // matin doré : soleil haut, ombres lavande
+  setSky(0x4a9cf0, 0xbfe3ff, 0xfff1d6, 0xb4c0ee, 0xfff0c8, 2.6, 0xf2f6ff);
+  L.powers = ['eau', 'soleil']; L.winPos = [0, 17.7, -232];
+  const G = g13_init(), R3 = prng(7133);
+  const fanfare = (x, y, z) => { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 120)); puff(x, y + 1.5, z, [0xff9fcf, 0xffe97a, 0x9be8a8, 0x8fcfff], 30, 5, 4, 1, 1.5); };
+  const TOP = 10.2;   // hauteur du second étage (après le nuage-ascenseur)
+
+  // ───────── Zone 0 : île de départ, pas japonais, premier Ronchon
+  island(0, 0, 0, 9, { cp: true });
+  tree(-6.2, 0, -2, 1.1, undefined, 'tree_round'); prop('mushroom_house', 6.2, 0, -3, { rot: -0.7, solid: [1.6, 3.7] });
+  prop('mushroom_cluster', -7.4, 0, 1.4, { s: 0.9, rot: 1.2 }); prop('bush_flower_a', 7.6, 0, 1.2, { s: 0.75, rot: 2, tint: { C: 0xffa8d0 } });
+  prop('signpost', -3.6, 0, -6.6, { rot: 0.3 }); prop('stump', 4.4, 0, -6.4, { s: 0.8, rot: 1, solid: [0.6, 0.85] }); prop('snail', 5.3, 0, 2.6, { s: 0.8, rot: 2.3 });
+  instProp('grass_tuft_b', [[-8, 0, -3.5, 0.9, 1], [8, 0, -5.5, 1, 2], [-5.5, 0, 5.4, 0.8, 0.4], [3.6, 0, 6.2, 0.9, 3]]);
+  scatter(0, 0, 0, 9, 8, ['fern', 'tulip', 'daisy', 'rock_a', 'bush_berry', 'daisy'], [[6.2, -3, 2.5], [-6.2, -2, 1.7], [-3.6, -6.6, 1], [4.4, -6.4, 1.4]]);
+  m1_bk(() => { pond(0, 0, 0, 9, 0.85); }); lantern(-2.4, 0, -8); lantern(2.4, 0, -8.2, COL.pink);
+  island(4, 0.4, -17, 3.6); island(-3, 0.8, -26, 3.8); prop('tulip', 5.3, 0.4, -17.4, { s: 0.8 }); prop('fern', -4.6, 0.8, -27, { s: 0.6 });
+  instProp('clover_patch', [[3, 0.4, -16.4, 0.8, 1], [-2.4, 0.8, -25, 0.8, 4]]);
+  ronchon(-3, 0.8, -26, 'p', 0, 3);
+
+  // ───────── Zone 1 : le moulin seul et le pont-levis (apprentissage)
+  island(0, 1.2, -44, 9, { cp: true });
+  const mill1 = g13_mill(-5.6, 1.2, -46, { rot: 0.35, dur: 9 });
+  tree(6.2, 1.2, -41, 1.0, [0xb9f3ea, 0xd9b3ff, 0xffa8d0], 'tree_tall'); prop('stump', 5.4, 1.2, -36, { s: 0.7, rot: 4, solid: [0.55, 0.75] });
+  prop('crystal_cluster', 7, 1.2, -47, { s: 0.8, tint: { glow: COL.gold } }); prop('signpost', 2.2, 1.2, -51, { rot: 3 }); prop('snail', -2, 1.2, -38, { s: 0.7, rot: 0.6 });
+  scatter(0, 1.2, -44, 9, 8, ['fern', 'tulip', 'daisy', 'rock_a', 'bush_berry', 'daisy'], [[-5.6, -46, 3], [6.2, -41, 1.5], [5.4, -36, 1.4], [7, -47, 1.4], [2.2, -51, 1]]);
+  lantern(-2.6, 1.2, -52); lantern(2.6, 1.2, -52, COL.pink);
+  island(0, 1.2, -83, 8, { cp: true });
+  prop('mushroom_big', -5, 1.2, -88, { s: 0.9, rot: 2.6, solid: [0.45, 2.0] }); prop('rock_moss_a', 5.4, 1.2, -88, { s: 0.75, rot: 1.9 }); prop('lantern_stone', 4, 1.2, -78, { s: 0.8, tint: { glow: COL.gold } });
+  scatter(0, 1.2, -83, 8, 7, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy'], [[-5, -88, 1.8], [5.4, -88, 1.5], [4, -78, 1.2]]);
+  // le pont-levis, articulé sur le bord de l'île d'arrivée (relevé = mur de planches debout), 24 de long
+  const BZ = -75, bridge = m1_bk(() => {
+    for (let i = 0; i < 12; i++) M(new THREE.BoxGeometry(3.7, 0.18, 1.9), i % 2 ? 0xd9a066 : 0xe8b87a, 0, -0.09, 1 + i * 2, world, 0.04);
+    for (const sx of [-1, 1]) { M(new THREE.BoxGeometry(0.16, 0.12, 24), 0x9a6a48, sx * 1.9, 0.5, 12, world, 0.03);
+      for (let i = 0; i <= 6; i++) M(cyl(0.07, 0.07, 0.6, 5), 0xfff3e0, sx * 1.9, 0.22, 0.5 + i * 3.8, world, 0, false); }
+    M(new THREE.BoxGeometry(3.9, 0.3, 0.5), 0x8a5a3c, 0, -0.1, 0.1, world, 0.03);
+  });
+  bridge.position.set(0, 1.2, BZ);
+  const bcols = [-56.5, -60.5, -64.5, -68.5, -72.5].map(z => { const c = addCol(0, -999, z, 2.2, 0.5); return c; });
+  let br1 = false, bk1 = 0, bOn = false;
+  const applyBridge = () => { bridge.rotation.x = -1.45 * (1 - smooth(bk1)); const on = bk1 > 0.98; bcols.forEach(c => moveCol(c, 0, on ? 1.2 : -999, c.z)); bOn = on; };
+  // petite île secrète à gauche (lucioles)
+  island(-16, 2.4, -52, 2.3); prop('tulip', -16.4, 2.4, -52.6, { s: 0.7 });
+
+  // ───────── Zone 2 : deux moulins, un nuage-ascenseur
+  island(0, 1.2, -112, 10, { cp: true });
+  const mill2a = g13_mill(-4.8, 1.2, -112, { rot: 0.2, dur: 11 }), mill2b = g13_mill(4.8, 1.2, -112, { rot: -0.2, dur: 11 });
+  const lift2 = g13_lift(0, -112, 1.2, TOP); let h2 = 0, top2 = false;
+  tree(-7.4, 1.2, -106, 1.0, undefined, 'tree_round'); prop('mushroom_cluster', 7.6, 1.2, -106, { s: 0.9, rot: 2 }); prop('bush_flower_a', -7.4, 1.2, -118, { s: 0.75, rot: 1, tint: { C: COL.sky } });
+  scatter(0, 1.2, -112, 10, 8, ['fern', 'tulip', 'daisy', 'rock_a', 'bush_berry', 'daisy'], [[-4.8, -112, 3], [4.8, -112, 3], [0, -112, 3], [-7.4, -106, 1.5], [7.6, -106, 1.5], [-7.4, -118, 1.5]]);
+  ronchon(-3.5, 1.2, -120, 'p', 0, 3);
+  island(0, TOP, -137, 8, { cp: true });
+  prop('mushroom_big', 4.6, TOP, -141, { s: 0.9, rot: 0.5, tint: { A: COL.lilac, B: COL.pink }, solid: [0.4, 2.0] }); prop('crystal_cluster', -5.4, TOP, -140, { s: 0.8, tint: { glow: COL.pink } });
+  scatter(0, TOP, -137, 8, 6, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy'], [[4.6, -141, 1.6], [-5.4, -140, 1.5]]);
+  const applyLift2 = () => lift2.set(lift2.k);
+
+  // ───────── Zone 3 : un moulin, une pousse arrosée, un pont de graines de pissenlit
+  island(0, TOP, -160, 9, { cp: true });
+  const mill3 = g13_mill(6.2, TOP, -161, { rot: -0.45, dur: 16 });
+  // la pousse de Pim (Arrosoir) : tige et fleur de pissenlit qui grandissent
+  const SX = -5.4, SZ = -160;
+  const sproutG = new THREE.Group(); sproutG.position.set(SX, TOP, SZ); world.add(sproutG);
+  const stem = M(cyl(0.1, 0.16, 1, 8).translate(0, 0.5, 0), COL.leaf, 0, 0, 0, sproutG, 0.05), leafA = M(sphere(0.6, 10, 7), COL.leaf2, 0.45, 0.5, 0, sproutG, 0.05), leafB = M(sphere(0.6, 10, 7), COL.leaf2, -0.45, 0.4, 0, sproutG, 0.05);
+  leafA.scale.set(1, 0.18, 0.5); leafB.scale.set(1, 0.18, 0.5);
+  const puffB = new THREE.Group(); sproutG.add(puffB);
+  M(sphere(0.55, 12, 9), 0xffffff, 0, 0, 0, puffB, 0.05);
+  for (let k = 0; k < 10; k++) { const a = k * 2.4, b = 0.4 + (k % 3) * 0.3; M(sphere(0.12, 6, 5), 0xfff6d0, Math.cos(a) * 0.62 * Math.cos(b), Math.sin(b) * 0.6, Math.sin(a) * 0.62 * Math.cos(b), puffB, 0, false); }
+  M(cyl(0.9, 0.9, 0.08, 14), 0x8a5a3c, 0, 0.04, 0, sproutG, 0.02, false);
+  const sprout = grower('eau', SX, SZ, TOP, TOP + 0.001, 0.3, 0.3, { hold: 16, up: 0.55, down: 0.5, noCol: true, draw: (e, top, fed, warn) => {
+    const h = 0.4 + 2.5 * e, w = warn ? 1 + Math.sin(time * 18) * 0.06 : 1; stem.scale.y = h; leafA.position.y = 0.35 + h * 0.3; leafB.position.y = 0.25 + h * 0.5; leafA.visible = leafB.visible = e > 0.05;
+    puffB.position.y = h + 0.1; puffB.scale.setScalar((0.25 + 0.75 * e) * w); sproutG.position.y = TOP + (fed ? Math.sin(time * 30) * 0.02 : 0); } });
+  m1_gauge(sprout);
+  m1_bk(() => { for (let i = 0; i < 4; i++) M(cyl(0.5, 0.55, 0.12, 12), 0x9a6a48, SX + Math.cos(i * 1.6) * 1.3, TOP + 0.04, SZ + Math.sin(i * 1.6) * 1.3, world, 0.02, false); });
+  const dandes = [[1, TOP + 0.3, -173], [-1, TOP + 0.6, -179.5], [0.6, TOP + 0.3, -186]].map(([x, y, z]) => g13_dande(x, y, z));
+  let bk3 = 0;
+  const applyDandes = (quiet) => dandes.forEach((p, i) => p.set(smooth(clamp(bk3 * 3.2 - i, 0, 1)), quiet));
+  tree(6.4, TOP, -154, 1.0, [0xffa8d0, 0xffc2a0, 0xd9b3ff], 'tree_round'); prop('stump', -6.6, TOP, -165, { s: 0.7, rot: 1, solid: [0.55, 0.75] }); prop('snail', 2, TOP, -153, { s: 0.7, rot: 2 });
+  scatter(0, TOP, -160, 9, 7, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy'], [[6.2, -161, 3], [-5.4, -160, 2.2], [6.4, -154, 1.5], [-6.6, -165, 1.4], [2, -153, 1]]);
+  island(13, TOP + 0.6, -172, 2.4); prop('tulip', 13.3, TOP + 0.6, -172.4, { s: 0.7 });   // petite île secrète à droite
+  island(0, TOP, -199, 8, { cp: true });
+  prop('rock_tall', 5.6, TOP, -203, { s: 0.7, rot: 2.6 }); prop('mushroom_big', -5.4, TOP, -203, { s: 0.9, rot: 1.2, solid: [0.4, 2.0] });
+  scatter(0, TOP, -199, 8, 6, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy'], [[5.6, -203, 1.6], [-5.4, -203, 1.5]]);
+  ronchon(3.4, TOP, -199, 'p', 0, 3.5);
+
+  // ───────── Zone 4 : la grande ronde de trois moulins autour de la fleur d'arrivée
+  island(0, TOP, -234, 14, { cp: true });
+  const mill4a = g13_mill(-10.5, TOP, -230, { rot: 0.3, dur: 9 }), mill4b = g13_mill(10.5, TOP, -230, { rot: -0.3, dur: 9 });
+  // le troisième moulin est perché sur une terrasse de pierre : il faut le tournesol de Lou pour y monter
+  const TT = TOP + 4.6, TX = 0, TZ = -244;
+  m1_bk(() => {
+    M(cyl(3.4, 3.8, 4.6, 22), toonTex(COL.rock, strataTex), TX, TOP + 2.3, TZ, world, 0.02);
+    M(cyl(3.6, 3.6, 0.3, 22), COL.grass, TX, TT - 0.15, TZ, world, 0.02);
+    for (let k = 0; k < 12; k++) { const a = k * 0.52; M(sphere(0.5, 8, 6), k % 2 ? COL.grass2 : 0x7fd68a, TX + Math.cos(a) * 3.5, TT - 0.1, TZ + Math.sin(a) * 3.5, world, 0, false).scale.set(1, 0.55, 1); }
+  });
+  addCol(TX, TT, TZ, 3.6, 4.7);
+  const mill4c = g13_mill(TX, TT, TZ - 0.4, { rot: 0, dur: 9 });
+  const UX = -7.4, UZ = -239.5, sunPv = padVisual('soleil', UX, UZ);
+  const sun = grower('soleil', UX, UZ, TOP, TOP + 4.0, 0.2, 1.9, { hold: 12, up: 0.5, down: 0.4, draw: sunPv }); m1_gauge(sun);
+  const lift4 = g13_lift(0, -232, TOP, TOP + 7.5, 3.0, 0xffe45c); lift4.g.visible = true;
+  const beam4 = m1_beam(0, TOP, -232, 0xffe45c, 12, 1.8); beam4.visible = false;
+  let open4 = false, k4 = 0;
+  // fleur-ronde : pétales autour du nuage-ascenseur (décor), qui s'ouvrent quand la ronde est lancée
+  m1_bk(() => { for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, m = M(sphere(1, 12, 8), k % 2 ? 0xff9fcf : 0xffc2e0, Math.cos(a) * 4.6, TOP + 0.1, -232 + Math.sin(a) * 4.6, world, 0.03); m.scale.set(1.2, 0.18, 0.8); m.rotation.y = -a; } });
+  scatter(0, TOP, -234, 14, 10, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy', 'rock_a'], [[-10.5, -230, 3.4], [10.5, -230, 3.4], [0, -232, 6], [0, -244, 4.8], [-7.4, -239.5, 3]]);
+  tree(-12, TOP, -240, 1.1, undefined, 'tree_round'); tree(12, TOP, -241, 1.0, [0xb9f3ea, 0xd9b3ff, 0xffa8d0], 'tree_tall'); prop('mushroom_house', 11, TOP, -222, { rot: -2.4, solid: [1.6, 3.7] });
+  lantern(-4, TOP, -222); lantern(4, TOP, -222, COL.pink);
+
+  // ───────── lucioles : 26 (dont quelques-unes cachées sur les petites îles et en haut)
+  [[0, 1.4, -6], [4, 1.9, -17], [-3, 2.3, -26], [-6, 3, -41], [6, 3, -49], [0, 3, -64], [0, 3, -70], [4, 3, -86], [-4, 3, -90], [-6, 3, -118], [6, 3, -118],
+   [0, 8, -112], [0, 11.6, -137], [-5, 11.6, -141], [4, 11.6, -164], [1, 12.6, -173], [-1, 13, -179.5], [0.6, 12.6, -186], [-4, 11.6, -200], [4, 11.6, -196], [-8, 11.6, -224], [8, 11.6, -238]]
+    .forEach(p => firefly(...p));
+  firefly(-16, 4.2, -52); firefly(13, 12.4, -172); firefly(2, 16.3, -244); firefly(0, 19.4, -232);
+
+  // ───────── décor lointain
+  m1_whale(-46, 1, -60, 2.4, 0xfff4fb, 14, 0.06, 0); m1_whale(42, 24, -150, 1.8, 0xf3ecff, 20, 0.04, 2);
+  m1_flock(7, 0, 30, -80, 1, 300, 6, 0xffffff, 0); m1_flock(5, 0, 40, -170, -1, 320, 5, 0xffeef6, 120);
+  m1_perchBirds([[-6, 0, 5.4], [3, 0, 6.8], [4.2, 1.2, -36.4], [-2.4, 1.2, -87.6], [7.4, TOP, -146], [-6.6, TOP, -202], [5.8, TOP, -202]]);
+  backdrop({ rainbow: true, len: 280, far: [[-32, -4, -30, 5], [36, 4, -62, 6], [-36, 8, -100, 5], [34, 14, -140, 6], [-34, 16, -180, 5], [36, 18, -220, 6], [-30, 18, -260, 5], [16, -6, 26, 4]],
+    farDeco: (i, x, y, z, r) => { if (!ASSETS.windmill) return false;
+      if (i % 2 === 0) windmill(x, y, z - 1, 1.5, i ? -0.5 : 0.6, true); else prop('mushroom_house', x, y, z - 1, { s: 1.5, rot: i, far: true, tint: { A: [0xff7f9f, 0xb9f3ea, COL.lilac][i % 3], B: 0xd9b3ff } });
+      prop(['tree_round', 'crystal_cluster', 'tree_tall'][i % 3], x + r * 0.5, y, z + r * 0.2, { s: [1.1, 1.6, 1.0][i % 3], rot: i * 2, far: true }); prop('bush_berry', x - r * 0.1, y, z + r * 0.6, { s: 1.4, far: true }); return true; } });
+
+  // ───────── logique
+  L.onStrike = (p) => g13_strike(p);
+  const mills = G.mills;
+  const rideOn = (l, r) => players.filter(p => !p.down && p.grounded && Math.hypot(p.pos.x - l.x, p.pos.z - l.z) < r && Math.abs(p.pos.y - l.col.top) < 1.0).length;
+  L.snap = () => ({ br1, bk1, sp: mills.map(m => m.spin), k2: lift2.k, h2, top2, bk3, open4, k4, tg: L.targets.map(t => [t.charge, t.hold]) });
+  L.restore = (s) => {
+    br1 = s.br1; bk1 = s.bk1; h2 = s.h2; top2 = s.top2; bk3 = s.bk3; open4 = s.open4; k4 = s.k4;
+    mills.forEach((m, i) => { m.spin = s.sp[i]; if (m.spin <= 0) m.w = 0; });
+    L.targets.forEach((t, i) => { t.charge = s.tg[i][0]; t.hold = s.tg[i][1]; t.fed = false; t.full = t.charge >= 1; });
+    applyBridge(); lift2.set(s.k2); applyDandes(true); lift4.set(k4); beam4.visible = open4 && k4 < 0.97;
+  };
+  L.update = (dt) => {
+    // 1) pont-levis : le moulin tourne, le pont descend (et reste baissé)
+    if (!br1 && mill1.spin > 0) { br1 = true; fanfare(0, 2, -62); }
+    bk1 = approach(bk1, br1 ? 1 : 0, dt * 0.28); applyBridge();
+    if (bk1 > 0.98 && !G.seen.b) { G.seen.b = true; ring(0, 1.3, -64, 0xffd54a, 5, 0.7); snd(330, 0.3, 'triangle', 0.06, 1.2); }
+    // 2) nuage-ascenseur : monte tant que les DEUX moulins tournent ; reste en haut un moment, puis redescend doucement
+    const both = mill2a.spin > 0 && mill2b.spin > 0;
+    if (both) { lift2.k = Math.min(1, lift2.k + dt / 5); if (lift2.k >= 1) h2 = 12; }
+    else if (lift2.k >= 1 && h2 > 0) h2 -= dt;
+    else lift2.k = Math.max(0, lift2.k - dt / 16);
+    if (lift2.k >= 1 && !top2) { top2 = true; ring(0, TOP + 0.2, -112, 0x9fe0ff, 5, 0.7); snd(660, 0.3, 'sine', 0.06, 1.3); } if (lift2.k < 0.9) top2 = false;
+    applyLift2();
+    // 3) pissenlits : le vent du moulin porte les graines, tant que la pousse est arrosée
+    const blow = mill3.spin > 0 && sprout.charge > 0.35;
+    bk3 = approach(bk3, blow ? 1 : 0, dt * (blow ? 0.7 : 0.9)); applyDandes(false);
+    if (mill3.spin > 0 && Math.random() < dt * 8) { const k = Math.random(); fxSparkle(lerp(mill3.hx, 0, k), TOP + 1 + Math.random() * 2, lerp(mill3.hz, -180, k), [0xffffff, 0xfff6d0], 1, 1.5, 1.2, 1.1); }
+    // 4) la grande ronde : les trois moulins tournent en même temps → la fleur-ronde s'ouvre (pour de bon)
+    if (!open4 && mill4a.spin > 0 && mill4b.spin > 0 && mill4c.spin > 0) { open4 = true; fanfare(0, TOP + 1, -232); fxConfetti(0, TOP + 3, -232, 40, 6); }
+    if (open4) { const n = rideOn(lift4, 3.0); if (n === players.length) k4 = Math.min(1, k4 + dt / 4.5); else if (n === 0) k4 = Math.max(0, k4 - dt / 4.5); }
+    lift4.set(k4); beam4.visible = open4 && k4 < 0.97; beam4.material.opacity = 0.35 + Math.sin(time * 3) * 0.12;
+    if (open4 && k4 > 0.97 && !L.done && atGoal(0, TOP + 7.5, -232, 2.6)) { L.done = true; L.winText = 'La ronde des moulins tourne à plein vent ! Pim et Lou ont réveillé tous les moulins du ciel.'; }
+  };
+
+  // ───────── indices selon l'étape
+  L.hintFn = () => {
+    const ref = mode === 'solo' ? players[active] : players.reduce((a, b) => (a.down ? b : b.down ? a : a.pos.z > b.pos.z ? a : b)), z = ref.pos.z;
+    if (z > -34) return 'Suivez les petites îles jusqu\'au moulin. Un coup de tourbillon (G) près de lui fait tourner sa roue !';
+    if (z > -77) return br1 ? 'Le pont-levis descend ! Traversez-le tous les deux.' : 'Le pont est relevé. Un tourbillon (G) près du moulin le fait tourner, et le pont descend !';
+    if (z > -104) return 'Bravo ! Continuez vers les deux moulins qui entourent le nuage blanc.';
+    if (z > -130) return lift2.k > 0.2 ? 'Montez sur le nuage avant que les roues ne s\'arrêtent !' : 'Un moulin chacun : tournez les deux EN MÊME TEMPS, le nuage monte. Montez à bord !';
+    if (z > -152) return 'Plus loin, une pousse et un moulin. Pim arrose, un tourbillon fait tourner le moulin : les graines font un pont.';
+    if (z > -192) return sprout.charge > 0.35 ? 'La pousse est arrosée : tourbillon (G) sur le moulin, et traversez les pissenlits !' : 'Pim, maintiens ton Arrosoir sur la pousse, puis un tourbillon sur le moulin. Le pont de graines tient peu !';
+    if (z > -221) return 'La grande ronde approche. Passez sur la grande île aux trois moulins.';
+    if (open4) return 'La fleur est ouverte ! Montez tous les deux sur le nuage doré au centre.';
+    return sun.charge > 0.5 || ref.pos.y > TOP + 2 ? 'Là-haut, le troisième moulin : tournez les TROIS moulins en même temps ! Lou, le tournesol t\'aide à monter.' : 'Trois moulins à lancer ensemble ! Le dernier est perché : Lou, maintiens ton Rayon de soleil sur le tournesol.';
+  };
+
+  // ───────── solution automatique (clavier)
+  const W = (T, ms) => T.attendre(ms);
+  const strikeAt = async (T, i, m, dx = 2.4, dz = 0) => { await T.perso(i); T.tp(i, m.x + dx, m.y + 0.3, m.z + dz); await W(T, 350); await T.touche('KeyG', 140); await W(T, 250); };
+  L.solution = [
+    { nom: 'Pont-levis', jouer: async (T) => { for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1.5 : -1.5, 1.4, -48); } await W(T, 300); await strikeAt(T, 0, mill1, 2.6, 0.6); await T.jusqua(() => bk1 > 0.98, 7000);
+        for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, 1.4, -52); T.p[i].cam3.yaw = 0; await W(T, 250); T.tenir('KeyW'); await T.jusqua(() => T.p[i].pos.z < -80, 9000); T.lacher('KeyW'); await W(T, 300); } },
+      ok: () => bk1 > 0.98 && players.every(p => p.pos.z < -78) },
+    { nom: 'Deux moulins, un nuage', jouer: async (T) => { for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? -1.8 : 1.8, 1.5, -112); } await W(T, 400);
+        await T.perso(0); await T.touche('KeyG', 140); await W(T, 200); await T.perso(1); await T.touche('KeyG', 140); await T.jusqua(() => lift2.k > 0.99, 9000); await W(T, 500); },
+      ok: () => lift2.k > 0.99 && players.every(p => p.pos.y > TOP - 1.2) },
+    { nom: 'Pissenlits', jouer: async (T) => { await T.perso(0); T.tp(0, SX + 1.6, TOP + 0.3, SZ); await W(T, 300); T.tenir('KeyF'); await T.jusqua(() => sprout.charge > 0.6, 8000); T.lacher('KeyF');
+        await strikeAt(T, 1, mill3, -2.6, 0); await T.jusqua(() => bk3 > 0.99, 6000); await W(T, 300);
+        for (const i of [0, 1]) { await T.perso(i); for (const [x, y, z] of [[0, TOP + 0.4, -166], [1, TOP + 0.9, -173], [-1, TOP + 1.2, -179.5], [0.6, TOP + 0.9, -186], [0, TOP + 0.4, -193]]) { T.tp(i, x, y, z); await W(T, 450); } } },
+      ok: () => bk3 > 0.5 && players.every(p => p.pos.z < -188) },
+    { nom: 'La grande ronde', jouer: async (T) => { await T.perso(1); T.tp(1, UX + 1.5, TOP + 0.3, UZ); await W(T, 300); T.tenir('KeyF'); await T.jusqua(() => sun.charge > 0.9, 9000); T.lacher('KeyF');
+        await T.perso(0); T.tp(0, 0, TOP + 0.3, -226); await W(T, 200);
+        await T.perso(1); T.tp(1, UX + 1.2, TOP + 4.3, UZ - 1); await W(T, 500); await T.aller(1, 0, TT + 0.2 - 0.1 + 0, -240.5, 2500).catch(() => {}); T.tp(1, 0, TT + 0.3, -240.4); await W(T, 300);
+        await T.touche('KeyG', 140); await W(T, 200);
+        await strikeAt(T, 0, mill4a, 2.6, 0.5); await strikeAt(T, 0, mill4b, -2.6, 0.5); await T.jusqua(() => open4, 3000); },
+      ok: () => open4 },
+    { nom: 'Arrivée', jouer: async (T) => { for (const i of [0, 1]) { await T.perso(i); T.tp(i, i ? 1 : -1, TOP + 0.5, -232); } await T.jusqua(() => k4 > 0.99, 9000); await W(T, 500); },
+      ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 1-3 : fin ── */
+/* ── NIVEAU 4-3 : début ── */
+/* ============================================================
+   NIVEAU 4-3 — Le Récif des Nébuleuses  (monde 4, La Mer des Étoiles · pouvoirs : Lampion / Mélodie)
+   Mécanique nouvelle : les NUAGES DE NÉBULEUSE. Plates-formes de brume qui dérivent et ne sont solides que tant qu'un pouvoir les éclaire.
+     or    (doré)      : s'allume avec le Lampion de Pim            rose (rose)     : s'allume avec la Mélodie de Lou
+     pim   (orange)    : ne porte que Pim, s'allume avec Lou       lou  (turquoise): ne porte que Lou, s'allume avec Pim
+     dbl   (violet)    : il faut le Lampion ET la Mélodie en même temps (on peut monter dessus en les maintenant)
+   Un héros ne peut pas allumer le nuage sur lequel il se tient (noSelf) : il faut toujours un ami pour garder le chemin.
+   Ennemi nouveau : le Ronchon blindé (carapace d'étoiles, g43_armor) : insensible au tourbillon tant que la carapace n'est pas brisée,
+     par un pouvoir maintenu près de lui, ou par un coup des deux héros à moins d'une seconde d'écart. Ensuite, il se calme normalement.
+   ============================================================ */
+const G43_CK = { or: { pw: 'lueur', col: 0xffd27a }, rose: { pw: 'chant', col: 0xff9fcf }, pim: { pw: 'chant', col: 0xff8a5c, only: 0 }, lou: { pw: 'lueur', col: 0x35c9ba, only: 1 }, dbl: { pw: null, col: 0xd9c4ff } };
+
+/** Brume d'un nuage : un disque plat entouré de bouffées, fusionné en un seul maillage. Le dessus est à y = 0. */
+function g43_puffGeo(r, seed) {
+  const R = prng(seed), gs = [new THREE.CylinderGeometry(r * 0.92, r * 0.78, 0.5, 18).translate(0, -0.25, 0)];
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + R() * 0.5, d = r * (0.5 + R() * 0.38), s = r * (0.26 + R() * 0.16);
+    gs.push(new THREE.SphereGeometry(s, 10, 7).scale(1, 0.5, 1).translate(Math.cos(a) * d, -0.5 + s * 0.1, Math.sin(a) * d));
+  }
+  return mergeGeometries(gs.map(q => q.index ? q.toNonIndexed() : q));
+}
+
+/** Ronchon blindé : ajoute la carapace d'étoiles à un Ronchon créé par ronchon(). */
+function g43_armor(e) {
+  const g = new THREE.Group(); g.position.y = 0.74; e.g.add(g);
+  const mat = toonOwn(0x9fb8ff, { emissive: 0x6f8cff, emissiveIntensity: 0.5, transparent: true, opacity: 0.55, depthWrite: false });
+  M(new THREE.SphereGeometry(0.95, 18, 12), mat, 0, 0, 0, g, 0, false);
+  const st = [];
+  for (let i = 0; i < 10; i++) {
+    const yy = 0.9 - i * 0.19, rr = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * 2.4;
+    const o = new THREE.OctahedronGeometry(0.17).scale(1, 1.6, 1); o.translate(Math.cos(a) * rr * 1.0, yy * 0.98, Math.sin(a) * rr * 1.0); st.push(o);
+  }
+  M(mergeGeometries(st.map(q => q.toNonIndexed())), toonOwn(0xffe08a, { emissive: 0xffc850, emissiveIntensity: 0.7 }), 0, 0, 0, g, 0, false);
+  e.g43 = { on: true, g, mat, cd: [0, 0], hit: [-9, -9], pw: 0 };
+  (L.g43armored || (L.g43armored = [])).push(e);
+  return e;
+}
+function g43_break(e) {
+  const A = e.g43; if (!A || !A.on) return; A.on = false; A.g.visible = false; A.pw = 0;
+  [880, 1175, 1568].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sine', 0.06, 0.8), i * 70)); snd(220, 0.25, 'square', 0.05, 0.5);
+  puff(e.x, e.y + e.h * 0.7, e.z, [0xffe08a, 0x9fb8ff, 0xffffff], 22, 5, 3, 0.7, 1.2); ring(e.x, e.y + 0.3, e.z, 0x9fb8ff, 4, 0.5); fxStars(e.x, e.y + e.h, e.z, 8, [0xffe08a, 0xffffff]);
+  e.stun = 0.5; e.sq = 1;
+}
+/** Branche une fois pour toutes la règle de la carapace sur hurt() : un coup sur un Ronchon blindé est annulé tant que la carapace tient. */
+function g43_patch() {
+  if (hurt.g43) return; const h0 = hurt;
+  hurt = function (e, p, stomp) {
+    const A = e.g43; if (!A || !A.on || e.calm) return h0(e, p, stomp);
+    if (A.cd[p.id] > 0) return; A.cd[p.id] = 0.35; A.hit[p.id] = time;
+    if (Math.abs(A.hit[0] - A.hit[1]) < 1) { g43_break(e); return; }
+    snd(1500, 0.08, 'square', 0.04, 0.8); snd(190, 0.14, 'triangle', 0.05, 0.7); puff(e.x, e.y + e.h * 0.8, e.z, [0xffffff, 0xbfd0ff], 8, 4, 2, 0.35, 0.9);
+    if (!stomp) { const dx = e.x - p.pos.x, dz = e.z - p.pos.z, d = Math.hypot(dx, dz) || 1; p.vel.x = -dx / d * 7; p.vel.z = -dz / d * 7; p.knock = 0.2; }
+  };
+  hurt.g43 = 1;
+}
+
+function buildLevel4c() {
+  g43_patch();
+  const SEA = -12, GX = 0, GY = 10.6, GZ = -150;
+  L.powers = ['lueur', 'chant']; L.winPos = [GX, GY, GZ];
+  starSea(SEA);
+  const m4 = m4_begin({ seed: 43, dust: 0xe6dcff });
+  const TOP = m4.A.ground, SIDE = toonTex(0x6e66c0, strataTex), DEEP = toonTex(0x4a4296, strataTex), LILA = toonOwn(0x7f86d8, { emissive: 0x6f7cf0, emissiveIntensity: 0.22 });
+  const GOLD = toonOwn(0xffd98a, { emissive: 0xffb84a, emissiveIntensity: 0.35 }), GEM = toonOwn(0xc9b8ff, { emissive: 0xa890ff, emissiveIntensity: 0.6 });
+  const SG = new THREE.Group(); world.add(SG);
+  const disc = (x, top, z, r, o = {}) => {
+    M(m4_uvXZ(cyl(r, r * 0.95, 0.7, 40)), TOP, x, top - 0.35, z, SG, 0.008);
+    M(new THREE.TorusGeometry(r * 0.99, 0.12, 6, 40).rotateX(Math.PI / 2), GOLD, x, top - 0.02, z, SG, 0, false);
+    M(new THREE.RingGeometry(r * 0.56, r * 0.62, 40).rotateX(-Math.PI / 2), LILA, x, top + 0.015, z, SG, 0, false);
+    M(cyl(r * 0.95, r * 0.5, 1.7, 24), SIDE, x, top - 1.55, z, SG, 0.01); M(new THREE.ConeGeometry(r * 0.5, r * 1.0, 9).rotateX(Math.PI), DEEP, x, top - 2.4 - r * 0.5, z, SG, 0.02);
+    for (let i = 0; i < 3; i++) { const a = rnd() * 6.283, d = r * 0.5; M(new THREE.OctahedronGeometry(0.5), GEM, x + Math.cos(a) * d, top - 3 - rnd() * r * 0.3, z + Math.sin(a) * d, SG, 0.06).scale.set(0.6, 1.6 + rnd(), 0.6); }
+    return addCol(x, top, z, r, 3, { cp: !!o.cp });
+  };
+  const gemProp = (x, y, z, s, c) => prop('crystal_cluster', x, y, z, { s, rot: rnd() * 6, tint: { glow: c } });
+  const fanfare = (x, y, z) => { [392, 494, 587, 784].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'sine', 0.07), i * 120)); puff(x, y + 1.5, z, [0xff9fcf, 0xffe97a, 0xc9b8ff, 0x8fcfff], 30, 5, 4, 1, 1.5); };
+
+  // ───────── les nuages de nébuleuse
+  const clouds = [], CCOLS = { lueur: [], chant: [] }; let quiet = false;
+  const cloud = (kind, x, y, z, r, o = {}) => {
+    const K = G43_CK[kind], pws = kind === 'dbl' ? ['lueur', 'chant'] : [K.pw];
+    const c = { kind, x0: x, y0: y, z0: z, r, ax: o.ax || 0, az: o.az || 0, per: o.per || 9, ph: o.ph ?? rnd() * 6, solid: false, was: false, ts: [] };
+    const mat = toonOwn(K.col, { emissive: K.col, emissiveIntensity: 0.1, transparent: true, opacity: 0.2, depthWrite: false });
+    c.g = new THREE.Group(); c.g.position.set(x, y, z); world.add(c.g);
+    M(g43_puffGeo(r, 430 + clouds.length * 7), mat, 0, 0, 0, c.g, 0, false);
+    c.ringM = basic(0xffffff, { transparent: true, opacity: 0.4 });
+    M(new THREE.RingGeometry(r * 0.55, r * 0.66, 28).rotateX(-Math.PI / 2), c.ringM, 0, 0.03, 0, c.g, 0, false);
+    c.halo = glow(K.col, r * 3.4, 0.15); c.halo.position.y = 0.5; c.g.add(c.halo); c.mat = mat;
+    c.col = addCol(x, -999, z, r * 0.92, 0.6, K.only !== undefined ? { only: K.only } : {});
+    for (const pw of pws) c.ts.push(grower(pw, x, z, y, y, 0, 0, { noCol: true, quiet: true, hold: o.hold ?? 5, up: 1.5, down: 1.2, noSelf: kind !== 'dbl', cols: kind !== 'dbl' ? CCOLS[pw] : null }));
+    if (kind !== 'dbl') CCOLS[pws[0]].push(c.col);
+    clouds.push(c); return c;
+  };
+  const cloudUpd = (c, t) => {
+    const w = t / c.per * 6.283 + c.ph, x = c.x0 + Math.sin(w) * c.ax, z = c.z0 + Math.cos(w * 0.8) * c.az, y = c.y0 + Math.sin(t * 1.3 + c.ph) * 0.1;
+    const ch = Math.min(...c.ts.map(q => q.charge)), warn = c.ts.some(q => q.hold < Math.min(1.5, q.holdMax - 0.1) && q.charge > 0.3);
+    c.solid = c.solid ? ch > 0.2 : ch > 0.45;
+    c.g.position.set(x, y, z); for (const q of c.ts) q.pos.set(x, y, z);
+    if (c.solid) moveCol(c.col, x, y, z); else moveCol(c.col, x, -999, z);
+    if (c.solid !== c.was) { c.col.dy = 0; c.col.dx = 0; c.col.dz = 0; if (!quiet) { snd(c.solid ? 740 : 330, 0.2, 'sine', 0.05, c.solid ? 1.5 : 0.6); if (c.solid) puff(x, y, z, [c.mat.color.getHex(), 0xffffff], 10, 2.5, 1.5, 0.6, 1.1); } c.was = c.solid; }
+    const e = smooth(Math.max(0, Math.min(1, ch))), fl = warn ? 0.55 + 0.45 * Math.sin(t * 22) : 1;
+    c.mat.opacity = (0.18 + 0.74 * e) * fl; c.mat.emissiveIntensity = 0.1 + 0.85 * e; c.ringM.opacity = (0.25 + 0.6 * e) * fl; c.halo.material.opacity = 0.12 + 0.3 * e + Math.sin(t * 3 + c.ph) * 0.03;
+  };
+
+  // ───────── 0 · Le quai : deux petites poches de brume pour apprendre les couleurs (facultatif)
+  disc(0, 0, 0, 9, { cp: true });
+  prop('signpost', -3.4, 0, -5.4, { rot: 0.3 }); prop('bench', 5.2, 0, 3.8, { rot: -0.8 }); lantern(-6.4, 0, -2.6, 0xffd98a); lantern(6.6, 0, -1.6, 0x9fd0ff);
+  gemProp(6.4, 0, -5, 0.8, 0xc9a8ff); gemProp(-7.6, 0, 1.4, 0.7, COL.gold);
+  cloud('or', -16.5, 0, 3.5, 3, { ax: 0.8, per: 8 }); disc(-31, 0, 3.5, 3, {});
+  cloud('rose', 16.5, 0, 3.5, 3, { ax: 0.8, per: 8, ph: 2 }); disc(31, 0, 3.5, 3, {});
+
+  // ───────── 1 · Chacun son nuage : le nuage orange ne porte que Pim (allumé par Lou), le turquoise que Lou (allumé par Pim)
+  const P1 = cloud('pim', -3, 0, -15.5, 2.4, { ax: 1.2, per: 8, ph: 0.5 }), L1 = cloud('lou', 3.5, 0, -25, 2.4, { ax: 1.2, per: 9, ph: 3 });
+  disc(0, 0, -39, 8, { cp: true });
+  prop('signpost', -4.5, 0, -33.6, { rot: -0.3 }); lantern(5.6, 0, -43.6, 0xffd98a); lantern(-6.4, 0, -36, 0x9fd0ff); gemProp(6.6, 0, -37.6, 0.8, 0x9fd8ff); gemProp(-1.5, 0, -45.6, 0.7, COL.pink);
+  disc(-19, 0, -41, 3.5, {}); disc(20, 0, -35, 3, {});
+  const R1 = g43_armor(ronchon(-2, 0, -40, 'p', 1, 3.2)); R1.K = { ...R1.K, sp: 2.2 };
+
+  // ───────── 2 · Le chemin gardé : un nuage doré (Pim) puis un nuage rose (Lou) ; au retour, les rôles s'inversent
+  const C1 = cloud('or', 0, 1.5, -54, 2.6, { ax: 1.2, per: 8, ph: 1 }), C2 = cloud('rose', 1, 3, -62.5, 2.6, { ax: 1.2, per: 9, ph: 4 });
+  disc(0, 3, -77, 8, { cp: true });
+  prop('signpost', 4.4, 3, -71.6, { rot: 0.2 }); lantern(-6.2, 3, -73.6, 0xffd98a); lantern(6.6, 3, -78, 0xff9fcf); gemProp(-5.4, 3, -82, 0.8, 0xc9a8ff); gemProp(6, 3, -83, 0.7, 0x9fd8ff);
+  disc(-21, 3, -80, 3.5, {}); disc(21, 3, -78, 3, {});
+  ronchon(3.4, 3, -79, 'p', 2, 3.6);
+
+  // ───────── 3 · Le récif d'îlots, puis l'île du Ronchon blindé (une grande carapace d'étoiles)
+  disc(-8, 3.4, -93, 3, {}); disc(-13, 4, -102, 3, {}); disc(-6, 4.6, -110, 3, {});
+  disc(0, 4.6, -122, 9, { cp: true });
+  prop('signpost', 3.4, 4.6, -114.4, { rot: 0.2 }); lantern(-7.4, 4.6, -116, 0xffd98a); lantern(7.6, 4.6, -118, 0x9fd0ff); gemProp(-7, 4.6, -126, 0.9, 0xff9fcf); gemProp(6.8, 4.6, -125.6, 0.8, 0x9fd8ff);
+  const R3 = g43_armor(ronchon(-2, 4.6, -121, 'm', 3, 4)); R3.K = { ...R3.K, sp: 2.2 };
+
+  // ───────── 4 · L'escalier de brume : un grand nuage violet, trop haut pour sauter, qui demande les deux pouvoirs à la fois
+  const D = cloud('dbl', 0, 7.6, -136, 3.6, { ax: 1.4, per: 10, ph: 0.3, hold: 4 });
+  disc(GX, GY, -149, 8, { cp: true });
+  lantern(-6.2, GY, -146, 0xffd98a); lantern(6.4, GY, -146, 0x9fd0ff); gemProp(-5, GY, -154.6, 0.9, 0xc9a8ff); gemProp(5.4, GY, -154, 0.8, COL.gold); gemProp(0, GY, -156, 1, COL.pink);
+  const R4 = ronchon(4, GY, -151.6, 'p', 4, 2.6);
+  makeStar(world, GX, GY + 1, GZ);
+
+  // ───────── lucioles (25)
+  [[5, 1.3, 2.5], [-6.5, 1.3, -3.5], [-31, 1.4, 3.5], [31, 1.4, 3.5], [-3, 1.7, -15.5], [3.5, 1.7, -25], [-5.5, 1.2, -43], [6, 1.2, -36], [-19, 1.2, -41], [-20.4, 1.2, -39.6], [20, 1.2, -35],
+    [0, 3.2, -54], [1, 4.7, -62.5], [4, 4.2, -74], [-5, 4.2, -83], [-21, 4.2, -80], [21, 4.2, -78], [-8, 4.6, -93], [-13, 5.2, -102], [-6, 5.8, -110], [5, 5.8, -118], [-6, 5.8, -126], [0, 9.2, -136], [-5, 11.8, -148], [5, 11.8, -153]].forEach(p => firefly(...p));
+
+  // ───────── décor lointain : îlots de cristal, nébuleuses, deux lunes, une planète à anneau, poussière d'étoiles
+  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + 0.26, R = 80 + rnd() * 50, x = Math.sin(a) * R * 1.1, z = -75 + Math.cos(a) * R * 1.5, y = -4 + rnd() * 26, r = 4 + rnd() * 5;
+    if (Math.hypot(x, z + 75) < 44 && Math.abs(x) < 40) continue;
+    M(m4_uvXZ(cyl(r, r * 0.9, 0.8, 20)), TOP, x, y - 0.4, z, SG, 0, false); M(new THREE.ConeGeometry(r * 0.9, r * 1.6, 8).rotateX(Math.PI), DEEP, x, y - 0.8 - r * 0.8, z, SG, 0, false);
+    for (let k = 0; k < 3; k++) { const m = M(new THREE.OctahedronGeometry(0.5), k ? GEM : GOLD, x + (rnd() - 0.5) * r, y + 1.5 + rnd() * 2, z + (rnd() - 0.5) * r, SG, 0, false); const s = 1 + rnd() * 1.6; m.scale.set(s, s * (2.4 + rnd() * 2), s); } }
+  [[-230, 90, -260, 0xff8fd0, 260, 0.22], [220, 60, -200, 0x8f9cff, 300, 0.2], [0, 200, -420, 0xc9a8ff, 340, 0.16], [-180, 30, 60, 0x7fb8ff, 240, 0.14], [150, 20, -330, 0xffb08f, 220, 0.14]].forEach(([x, y, z, c, s, o]) => { const n = glow(c, s, o); n.position.set(x, y, z); world.add(n); });
+  [[-150, 42, -430, 0xffe2a0], [190, 56, -420, 0xa8d4ff]].forEach(([x, y, z, c]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(40, 36, 22), new THREE.MeshBasicMaterial({ map: m4.A.crater, color: c, fog: false })); m.position.set(x, y, z); m.frustumCulled = false; world.add(m); });
+  { const pl = new THREE.Group(); pl.position.set(-170, 38, -150); pl.rotation.set(0.45, 0, -0.5); world.add(pl);
+    M(sphere(18, 28, 18), toonOwn(0x8fe0d8, { fog: false, emissive: dim(0x8fe0d8, 0.4), emissiveIntensity: 0.4 }), 0, 0, 0, pl, 0, false).castShadow = false;
+    const rg = M(new THREE.RingGeometry(23, 34, 56).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd8c8ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, fog: false, depthWrite: false }), 0, 0, 0, pl, 0, false); rg.castShadow = false;
+    pl.traverse(o => { o.frustumCulled = false; }); L.tick.push((t) => { pl.rotation.y = t * 0.03; }); }
+  { const sg = new THREE.BufferGeometry(), a = new Float32Array(420 * 3); for (let i = 0; i < 420; i++) { a[i * 3] = (rnd() - 0.5) * 120; a[i * 3 + 1] = -6 + rnd() * 36; a[i * 3 + 2] = 30 - rnd() * 200; }
+    sg.setAttribute('position', new THREE.BufferAttribute(a, 3)); const sp = new THREE.Points(sg, new THREE.PointsMaterial({ map: glowTex, color: 0xe6dcff, size: 0.5, transparent: true, opacity: 0.8, depthWrite: false })); sp.frustumCulled = false; world.add(sp);
+    L.tick.push((t) => { sp.position.y = Math.sin(t * 0.3) * 1.5; sp.material.opacity = 0.55 + Math.sin(t * 2.2) * 0.25; }); }
+  const deco = (cx, y, cz, r, nc, nr, avoid) => { m4_rim(cx, cz, r, nc + nr, avoid).forEach(([x, z], i) => { if (i < nc) m4_coral(x, y, z, 0.75 + m4.R() * 0.35, i % 2); else if (i % 2) m4_rock(x, y, z, 0.5 + m4.R() * 0.3, i % 2); else m4_crystal(x, y, z, 0.8); }); };
+  deco(0, 0, 0, 9, 3, 2, [[-3.4, -5.4], [5.2, 3.8, 2.5], [-6.4, -2.6], [6.6, -1.6], [6.4, -5], [-7.6, 1.4]]);
+  deco(0, 0, -39, 8, 3, 1, [[-4.5, -33.6], [5.6, -43.6], [-6.4, -36], [6.6, -37.6], [-1.5, -45.6], [-2, -40, 3.5]]);
+  deco(0, 3, -77, 8, 3, 1, [[4.4, -71.6], [-6.2, -73.6], [6.6, -78], [-5.4, -82], [6, -83], [3.4, -79, 3.5]]);
+  deco(0, 4.6, -122, 9, 3, 2, [[3.4, -114.4], [-7.4, -116], [7.6, -118], [-7, -126], [6.8, -125.6], [-2, -121, 4]]);
+  deco(GX, GY, -149, 8, 2, 1, [[-6.2, -146], [6.4, -146], [-5, -154.6], [5.4, -154], [0, -156], [4, -151.6, 3], [0, -150, 3.5]]);
+  m4_rose(0, 0, 1, 3, SG); m4_rose(0, 3, -77, 2.4, SG);
+  // surprise : la lunette du rêveur, sur l'îlot de l'ouest (un tourbillon tout près fait pleuvoir des étoiles filantes)
+  const dream = prop('telescope', -21, 3, -80.4, { s: 0.8, rot: 0.7, dyn: true, shadow: false }); let dreamT = 0;
+  m4_end();
+  bake(SG);
+
+  // ───────── vie du niveau
+  const clouds0 = clouds.slice(); L.g43c = clouds0;
+  L.tick.push((t, dt) => {
+    for (const c of clouds0) cloudUpd(c, t);
+    dreamT = Math.max(0, dreamT - dt);
+    for (const e of L.g43armored || []) {
+      const A = e.g43; if (!A.on) continue;
+      if (e.calm) { A.on = false; A.g.visible = false; continue; }
+      A.cd[0] -= dt; A.cd[1] -= dt; A.g.rotation.y += dt * 0.7;
+      let near = false; for (const p of players) if (p.casting && !p.down && Math.abs(p.pos.y - e.y) < 3 && Math.hypot(p.pos.x - e.x, p.pos.z - e.z) < 5.5) near = true;
+      A.pw = near ? A.pw + dt : Math.max(0, A.pw - dt * 0.6);
+      A.mat.emissiveIntensity = 0.5 + A.pw * 1.4 + (A.pw > 0 ? Math.sin(t * 30) * 0.2 : 0);
+      if (A.pw > 0.8) g43_break(e);
+    }
+  });
+  L.onStrike = (p) => {
+    if (dreamT > 0 || Math.abs(p.pos.y - 3) > 2.5 || Math.hypot(p.pos.x + 21, p.pos.z + 80.4) > 3) return; dreamT = 7;
+    [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => { snd(f, 0.5, 'sine', 0.06, 0.99); snd(f * 1.5, 0.25, 'triangle', 0.015); }, i * 150));
+    puff(-21, 5, -80.4, [0xffe08a, 0x9fd8ff, 0xffffff], 16, 3, 3, 0.8, 1.1); for (let i = 0; i < 8; i++) setTimeout(() => m4_shoot(false), 300 + i * 330);
+  };
+  const stage = () => Math.max(players[0].pos.z, players[1].pos.z);
+  L.hintFn = () => {
+    const z = stage();
+    if (z > -33) return 'Un nuage orange ne porte que Pim, un turquoise que Lou. Chacun s\'allume grâce au pouvoir de l\'ami : maintenez votre pouvoir près de lui.';
+    if (z > -48) return R1.g43.on && !R1.calm ? 'La carapace d\'étoiles protège ce Ronchon : maintenez un pouvoir près de lui, ou tapez-le tous les deux presque en même temps.' : 'Un nuage doré s\'allume avec le Lampion de Pim, un nuage rose avec la Mélodie de Lou. On ne peut pas allumer le nuage sous ses pieds.';
+    if (z > -72) return !C1.solid && !C2.solid ? 'Pim allume le nuage doré depuis l\'île pendant que Lou traverse : sur le nuage doré, Lou allume le rose. Au retour, c\'est Lou qui garde.' : 'Gardez la lumière tant que l\'ami traverse. Un nuage éclairé reste solide quelques secondes après.';
+    if (z > -128) return 'Sautez d\'îlot en îlot. Le grand Ronchon blindé charge : brisez sa carapace avec un pouvoir avant de le calmer.';
+    if (z > -141 || !D.solid) return 'Le grand nuage violet demande le Lampion ET la Mélodie en même temps. Maintenez-les tous les deux, puis grimpez dessus et sautez.';
+    return 'Rejoignez le cercle d\'arrivée tous les deux.';
+  };
+  L.update = (dt) => {
+    if (!L.done && atGoal(GX, GY, GZ, 3.2)) { L.done = true; L.winText = 'Les nuages de nébuleuse se rassemblent en une pluie d\'étoiles : le récif est à vous !'; fanfare(GX, GY, GZ); }
+  };
+
+  // ───────── retour en arrière : état des nuages (charge, solidité) et des carapaces
+  L.snap = () => ({ cl: clouds0.map(c => ({ ts: c.ts.map(q => [q.charge, q.hold]), solid: c.solid })), arm: (L.g43armored || []).map(e => [e.g43.on, e.g43.pw]) });
+  L.restore = (v) => {
+    quiet = true;
+    clouds0.forEach((c, i) => { const s = v.cl[i]; c.ts.forEach((q, j) => { q.charge = s.ts[j][0]; q.hold = s.ts[j][1]; q.fed = false; q.full = false; }); c.solid = s.solid; cloudUpd(c, time); });
+    quiet = false;
+    (L.g43armored || []).forEach((e, i) => { const A = e.g43, [on, pw] = v.arm[i]; A.on = on; A.pw = pw; A.g.visible = on; A.cd = [0, 0]; A.hit = [-9, -9]; });
+  };
+
+  // ───────── test automatique
+  const hop = async (T, i, x, z, d0 = 6, dbl = true) => {
+    await T.perso(i); const p = T.p[i]; let fin = false, j = false; T.aller(i, x, z, 5000).then(() => { fin = true; });
+    while (!fin) { if (!j && p.grounded && Math.hypot(x - p.pos.x, z - p.pos.z) < d0) { j = true; (async () => { await T.touche('Space', 200); if (dbl) await T.touche('Space', 250); })(); } await T.attendre(30); }
+    await T.attendre(250);
+  };
+  L.solution = [
+    { nom: 'Les nuages de chacun (Lou garde, Pim traverse ; puis Pim garde, Lou traverse)', jouer: async (T) => {
+        T.tp(0, -1, 0, -6); await T.perso(1); T.tp(1, -2.4, 0, -7.4); T.tenir('KeyF'); await T.jusqua(() => P1.solid, 4000);
+        await hop(T, 0, -3, -15.5, 7.5); await hop(T, 0, 0, -37, 10);
+        await T.perso(0); T.tp(0, 3, 0, -32.2); await T.jusqua(() => L1.solid, 4000);
+        await hop(T, 1, 3.5, -25, 8); await hop(T, 1, 0, -37, 10); T.lacher('KeyF'); },
+      ok: () => players.every(p => p.pos.z < -31 && p.pos.y > -2) },
+    { nom: 'La carapace d\'étoiles (un pouvoir maintenu près du Ronchon)', jouer: async (T) => {
+        await T.perso(0); T.tp(0, -4, 0, -37); T.tp(1, -5, 0, -36); T.tenir('KeyF'); await T.jusqua(() => !R1.g43.on, 6000); T.lacher('KeyF'); },
+      ok: () => !R1.g43.on },
+    { nom: 'Le chemin gardé (Pim garde, Lou traverse ; puis Lou garde, Pim traverse)', jouer: async (T) => {
+        T.calmer(); await T.jusqua(() => !L.wipe, 6000); players.forEach(p => { p.hp = 3; p.down = 0; p.inv = 3; }); T.tp(0, 0, 0, -45.2); await T.perso(0); T.tp(1, 2, 0, -44.6); T.tenir('KeyF'); await T.jusqua(() => C1.solid, 4000);
+        await hop(T, 1, 0, -54, 9); await T.jusqua(() => C2.solid, 4000); await hop(T, 1, 1, -62.5, 7.5); await hop(T, 1, 0, -73, 12);
+        await T.perso(1); T.tp(1, 0, 3, -68.6); await T.perso(0); await T.jusqua(() => C1.solid, 4000);
+        await hop(T, 0, 0, -54, 9); await hop(T, 0, 1, -62.5, 7.5); await hop(T, 0, 0, -73, 12); T.lacher('KeyF'); },
+      ok: () => players.every(p => p.pos.z < -70 && p.pos.y > 1) },
+    { nom: 'L\'escalier de brume (les deux pouvoirs à la fois)', jouer: async (T) => {
+        T.tp(0, 0.6, 4.6, -129.6); await T.perso(0); T.tp(1, -0.6, 4.6, -129.4); T.tenir('KeyF'); await T.attendre(300); await T.perso(1); await T.attendre(300); await T.perso(0); await T.jusqua(() => D.solid, 5000);
+        await hop(T, 0, 0, -136, 7); await hop(T, 0, 0, -147, 12); await hop(T, 1, 0, -136, 7); await hop(T, 1, 0, -146, 12); T.lacher('KeyF'); },
+      ok: () => players.every(p => p.pos.y > 9 && p.pos.z < -141) },
+    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, GX - 1, GY, GZ + 1); T.tp(1, GX + 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
+/* ── NIVEAU 4-3 : fin ── */
 /* ── NIVEAU 0-0 : début ── */
 /* Tutoriel 0-0 « Le Jardin des Premiers Pas » : un jardin flottant, une leçon par coin. */
 
@@ -8050,18 +9988,24 @@ const LEVELS = [
   { world: 0, tuto: true, name: 'Le Jardin des Premiers Pas', build: buildLevel0, tune: 0 },
   { world: 0, name: 'Les Îles Suspendues', build: buildLevel1 },
   { world: 0, name: 'Le Potager des Géants', build: buildLevel2 },
+  { world: 0, name: 'La Ronde des Moulins', build: buildLevel1c, tune: 0 },
+  { world: 0, name: 'Le Pont de l\'Arc-en-Ciel', build: buildLevel1d, tune: 0 },
   { world: 1, name: 'Le Bois aux Nénuphars', build: buildLevel3 },
   { world: 1, name: 'Le Village des Castors', build: buildLevel4, tune: 2 },
   { world: 1, name: 'Le Jardin des Miroirs', build: buildLevel5, tune: 1 },
+  { world: 1, name: 'Les Chutes du Grand Barrage', build: buildLevel2d, tune: 2 },
   { world: 2, name: 'Le Cratère qui Ronfle', build: buildLevel6, tune: 3 },
   { world: 2, name: 'Le Carrefour des Trois Braises', build: buildLevel7, tune: 3 },
   { world: 2, name: 'Les Forges de Cristal', build: buildLevel8, tune: 3 },
   { world: 2, name: 'Le Cœur du Volcan', build: buildLevel9, tune: 3 },
   { world: 3, name: 'Le Port des Comètes', build: buildLevel10, tune: 4 },
   { world: 3, name: 'L\'Observatoire des Deux Lunes', build: buildLevel11, tune: 4 },
+  { world: 3, name: 'Le Récif des Nébuleuses', build: buildLevel4c, tune: 4 },
+  { world: 3, name: 'Le Phare de la Comète Grognon', build: buildLevel4d, tune: 4 },
   { world: 4, name: 'Le Lac qui Glisse', build: buildLevel12, tune: 5 },
   { world: 4, name: 'Les Grottes de Cristal Bleu', build: buildLevel13, tune: 5 },
   { world: 4, name: 'La Crête des Bourrasques', build: buildLevel14, tune: 5 },
+  { world: 4, name: 'Le Sommet des Aurores', build: buildLevel5d, tune: 5 },
 ];
 let curLevel = -1;
 function loadLevel(i) {
@@ -8486,17 +10430,17 @@ const lvlTag = (i) => LEVELS[i].tuto ? '0-0' : (LEVELS[i].world + 1) + '-' + LEV
 function recordWin() {
   const n = LEVELS[curLevel].name, first = !prog.done[n], rec = L.collected > (prog.best[n] ?? -1) && !first, f0 = flyTotal();
   prog.done[n] = true; prog.best[n] = Math.max(prog.best[n] ?? 0, L.collected); prog.tot[n] = L.fireflies.length; saveProg();
-  const gain = flyTotal() - f0, accTxt = gain > 0 ? ' 🛍️ +' + gain + ' lucioles pour la boutique (' + wallet() + ' à dépenser).' : '';
+  const gain = flyTotal() - f0, accTxt = gain > 0 ? ' +' + gain + ' lucioles pour la boutique (' + wallet() + ' à dépenser).' : '';
   const nxt = LEVELS[curLevel + 1];
   return (rec ? ' Nouveau record de lucioles !' : '') + accTxt + (first && nxt ? (nxt.world !== LEVELS[curLevel].world ? ' Un nouveau monde s\'ouvre : ' + WORLDS[nxt.world] + ' !' : ' Niveau ' + lvlTag(curLevel + 1) + ' débloqué !') : '');
 }
 function renderMap() {
   const nDone = LEVELS.filter(l => prog.done[l.name]).length, nFly = LEVELS.reduce((a, l) => a + (prog.best[l.name] || 0), 0);
   $('mapSum').innerHTML = `<span>${nDone} / ${LEVELS.length} niveaux terminés</span><span class="pbar"><i style="width:${Math.round(100 * nDone / LEVELS.length)}%"></i></span><span>✨ ${nFly} lucioles</span>`;
-  $('mapBody').innerHTML = WORLDS.map((w, wi) => {
-    const ids = LEVELS.map((l, i) => i).filter(i => LEVELS[i].world === wi); if (!ids.length) return '';
+  $('mapBody').innerHTML = [[-1, 'Premiers pas'], ...WORLDS.map((w, wi) => [wi, w])].map(([wi, w]) => {   // monde 0 = le tutoriel
+    const ids = LEVELS.map((l, i) => i).filter(i => wi < 0 ? LEVELS[i].tuto : LEVELS[i].world === wi && !LEVELS[i].tuto); if (!ids.length) return '';
     const open = unlocked(ids[0]), fin = ids.filter(i => prog.done[LEVELS[i].name]).length;
-    return `<div class="wband w${wi % 4}${open ? '' : ' lock'}" style="--i:${wi};background:${WGRAD[wi % WGRAD.length]}">${WDECO[wi % WDECO.length]}<h3><span><span class="wn">${WICON[wi % WICON.length]}</span>Monde ${wi + 1} · ${w}</span><small>${open ? fin + ' / ' + ids.length + (fin === ids.length ? ' ⭐' : '') : '🔒 Termine le monde précédent'}</small></h3><div class="nodes">` + ids.map(i => {
+    return `<div class="wband w${(wi + 4) % 4}${open ? '' : ' lock'}" style="--i:${wi + 1};background:${WGRAD[(wi + WGRAD.length) % WGRAD.length]}">${WDECO[(wi + WDECO.length) % WDECO.length]}<h3><span><span class="wn">${wi < 0 ? "🌱" : WICON[wi % WICON.length]}</span>Monde ${wi + 1} · ${w}</span><small>${open ? fin + ' / ' + ids.length + (fin === ids.length ? ' ⭐' : '') : '🔒 Termine le monde précédent'}</small></h3><div class="nodes">` + ids.map(i => {
       const l = LEVELS[i], d = prog.done[l.name], u = unlocked(i), b = prog.best[l.name], t = prog.tot[l.name], gold = d && t && b >= t;
       return `<button class="node${d ? ' done' : ''}${gold ? ' gold' : ''}${u ? '' : ' lock'}${i === opts.level ? ' cur' : ''}" data-lv="${i}" ${u ? '' : 'disabled'}><div class="dot">${u ? (gold ? '⭐' : d ? '✓' : lvlTag(i)) : '🔒'}</div>${lvlTag(i)} · ${l.name}<small>${d ? (t ? '✨ ' + (b || 0) + ' / ' + t : 'Terminé · lucioles à compter') : u ? 'À découvrir' : ''}</small></button>`;
     }).join('') + '</div></div>';
