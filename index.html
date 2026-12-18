@@ -45,10 +45,14 @@
   @keyframes hgain{0%{transform:scale(.2)}60%{transform:scale(1.55) rotate(-8deg)}100%{transform:scale(1)}}
   #topbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center}
   #topbar button.sm{opacity:.82;font-size:13px;padding:5px 12px} #topbar button.sm:hover{opacity:1}
+  #chrono{padding:4px 11px;border-radius:999px;font-weight:800;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink);opacity:.85}
+  #chrono.over{color:#9a8aa8;opacity:.7} #chrono:empty{display:none}
   #count{padding:6px 18px;border-radius:999px;font-weight:900;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
   #count.bump{animation:bump .45s cubic-bezier(.3,1.8,.5,1)}
   @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.28) translateY(-3px);box-shadow:0 0 22px 4px rgba(255,214,90,.85)}100%{transform:scale(1)}}
   #hint.long{font-size:13px;max-width:min(920px,94vw);line-height:1.28;padding:6px 16px}
+  #trouve{position:fixed;top:13%;left:50%;transform:translate(-50%,-30px) scale(.8);opacity:0;pointer-events:none;z-index:40;width:max-content;max-width:92vw;padding:14px 30px;border-radius:22px;font-weight:900;font-size:22px;color:#fff;background:linear-gradient(120deg,#ff8f4d,#ff5fa0);box-shadow:0 10px 30px -8px rgba(60,20,60,.7),0 0 0 4px #fff;text-align:center;transition:transform .45s cubic-bezier(.2,1.5,.4,1),opacity .35s}
+  #trouve.on{opacity:1;transform:translate(-50%,0) scale(1)}
   #hint{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);max-width:min(680px,88vw);text-align:center;padding:8px 18px;font-weight:700;font-size:14.5px;line-height:1.35;background:rgba(43,30,72,.68);color:#fff;border-radius:16px;box-shadow:0 8px 22px -8px rgba(30,15,50,.7);display:none;animation:hintIn .3s cubic-bezier(.2,1.4,.4,1)}
   @keyframes hintIn{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
   #pads{position:fixed;bottom:5px;right:8px;font-size:11.5px;font-weight:700;color:#fff;background:rgba(43,30,72,.5);border-radius:999px;padding:3px 10px;opacity:.75;pointer-events:none}
@@ -211,6 +215,9 @@
   /* ---------- fondu de niveau ---------- */
   #veil{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;color:#fff;background:var(--vb,#7a5ab8)}
   #veil.go{animation:veil 1.45s ease-in-out both}
+  #story{position:fixed;left:50%;top:64px;transform:translate(-50%,-8px);z-index:15;max-width:min(560px,86vw);padding:8px 18px;border-radius:16px;background:rgba(255,252,244,.93);color:#5a4670;font-weight:800;font-size:15px;line-height:1.35;text-align:center;box-shadow:0 6px 20px rgba(80,50,120,.18);opacity:0;pointer-events:none;transition:opacity .6s,transform .6s}
+  #story.on{opacity:1;transform:translate(-50%,0)} #story:empty{display:none}
+  #winStory{margin:2px auto 8px;max-width:460px;font-style:italic;font-weight:700;color:#7a6490;font-size:15px;line-height:1.35} #winStory:empty{display:none}
   #veil.quick{animation:veilQ .55s ease-out both}
   #veil .vk{font-size:16px;font-weight:900;letter-spacing:.25em;text-transform:uppercase;opacity:.9}
   #veil .vw{font-size:clamp(26px,5vw,52px);font-weight:900;text-shadow:0 4px 0 rgba(0,0,0,.18),0 8px 24px rgba(0,0,0,.25)}
@@ -252,15 +259,17 @@
 <canvas id="c"></canvas>
 <div id="divider"></div>
 
-<div id="hud">
+<div id="hud"><div id="story"></div>
   <div class="tag" id="tag0"></div><div class="tag" id="tag1"></div>
   <div class="hp" id="hp0"></div><div class="hp" id="hp1"></div>
   <div id="topbar">
     <button class="sm b2" id="bHome" title="Retour au menu principal (manette : Start)">🏠 Menu</button>
     <div id="count" class="box">✨ 0 / 0</div>
+    <div id="chrono" class="box" title="Chrono (3e étoile : finir sous le temps cible)"></div>
     <button class="sm b3" id="bSet" title="Paramètres">⚙ Paramètres</button>
   </div>
   <div id="hint"></div>
+  <div id="trouve"></div>
 </div>
 <div id="pads"></div>
 
@@ -333,6 +342,7 @@
   <div class="stars" id="stars"><div class="st"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8-6.1-3.5-6.1 3.5 1.5-6.8L2.2 9.2l6.9-.7z"/></svg><small></small></div><div class="st"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8-6.1-3.5-6.1 3.5 1.5-6.8L2.2 9.2l6.9-.7z"/></svg><small></small></div><div class="st"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8-6.1-3.5-6.1 3.5 1.5-6.8L2.2 9.2l6.9-.7z"/></svg><small></small></div></div>
   <h1>Niveau terminé !</h1>
   <h2 id="winTxt"></h2>
+  <p id="winStory"></p>
   <div class="ffcount">✨ <b id="winN">0</b><span>/ <span id="winT">0</span> lucioles</span></div>
   <div class="btns"><button id="bNext">Niveau suivant</button><button id="bCont" class="b2">Continuer à explorer</button><button id="bAgain" class="b3">Recommencer</button><button id="bWinMenu" class="b2">🏠 Menu</button></div>
 </div></div>
@@ -366,7 +376,7 @@ const $ = (id) => document.getElementById(id);
 /* --- options sauvegardées (caméra, personnages, son) --- */
 const opts = {
   cam: [{ sens: 1, invX: false, invY: false }, { sens: 1, invX: false, invY: false }],
-  chars: [{ veg: 1, acc: 0, wpn: 0 }, { veg: 0, acc: 0, wpn: 0 }],
+  chars: [{ veg: 1, acc: 0, wpn: 0, outfit: 0 }, { veg: 0, acc: 0, wpn: 0, outfit: 0 }],
   sound: true, level: 0, music: 0.6, quality: 'auto',
 };
 try { const s = JSON.parse(localStorage.getItem('pimlou-v1') || '{}'); for (const k in s) if (k in opts) opts[k] = s[k]; } catch (e) {}
@@ -981,7 +991,7 @@ function setMusicVol() { if (mus.g) mus.g.gain.setTargetAtTime(opts.music * 0.6,
 function setTheme(i) { const th = THEMES[i % THEMES.length]; if (th !== mus.theme) { mus.theme = th; mus.step = 0; mus.next = 0; } }
 function tickMusic() {
   if (!ac || ac.state !== 'running' || !mus.theme || opts.music <= 0) return;
-  if (!mus.g) { mus.g = ac.createGain(); mus.g.gain.value = opts.music * 0.6; mus.g.connect(ac.destination);
+  if (!mus.g) { mus.g = ac.createGain(); mus.g.gain.value = opts.music * 0.6; { const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1900; lp.Q.value = 0.5; mus.g.connect(lp).connect(ac.destination); }   // douceur : on coupe les aigus perçants
     const b = ac.createBuffer(1, 2048, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; mus.noise = b; }
   const th = mus.theme, sd = 30 / th.bpm;
   if (mus.next < ac.currentTime) mus.next = ac.currentTime + 0.06;
@@ -989,11 +999,11 @@ function tickMusic() {
     const t = mus.next, s = mus.step % 64, bar = s >> 3, k = s & 7, ch = th.chords[bar & 3], R = th.root;
     if (k === 0) for (const n of ch) tone(t, R + n, sd * 8.2, 'sine', 0.022, 0.25);                  // nappe
     if (k === 0 || k === 4) tone(t, R - 12 + ch[k ? 2 : 0] - (k ? 12 : 0), sd * 3.2, 'triangle', 0.1);   // basse
-    if (k & 1) tone(t, R + ch[[0, 1, 2, 1][k >> 1]] + (k === 7 ? 12 : 0), sd * 1.6, 'triangle', 0.03);   // arpège
+    if (k & 1) tone(t, R + ch[[0, 1, 2, 1][k >> 1]] - 12, sd * 1.6, 'sine', 0.03);   // arpège
     const c = th.mel[bar][k];
-    if (c !== '-' && c !== '.') { let len = 1; while (k + len < 8 && th.mel[bar][k + len] === '-') len++; const dg = +c - 1, m = R + 12 + SCALE[dg % 7] + 12 * Math.floor(dg / 7);
-      tone(t, m, sd * len * 1.15, th.lead, 0.085, 0.02); tone(t, m + 12, sd * len * 0.6, 'sine', 0.018, 0.01); }
-    if (k === 2 || k === 6) { const n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = mus.noise; f.type = 'highpass'; f.frequency.value = 6000; g.gain.value = 0.05; n.connect(f).connect(g).connect(mus.g); n.start(t); }
+    if (c !== '-' && c !== '.') { let len = 1; while (k + len < 8 && th.mel[bar][k + len] === '-') len++; const dg = +c - 1, m = R + SCALE[dg % 7] + 12 * Math.floor(dg / 7);   // mélodie une octave plus bas qu'avant
+      tone(t, m, sd * len * 1.15, th.lead, 0.085, 0.02); tone(t, m - 12, sd * len * 0.8, 'sine', 0.02, 0.02); }
+    if (k === 2 || k === 6) { const n = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); n.buffer = mus.noise; f.type = 'bandpass'; f.frequency.value = 2600; g.gain.value = 0.022; n.connect(f).connect(g).connect(mus.g); n.start(t); }
     mus.next += sd; mus.step++;
   }
 }
@@ -1230,6 +1240,33 @@ function firefly(x, y, z) {
   const g = new THREE.Group(); g.position.set(x, y, z);   // repère logique seulement (position, visible) : toutes les lucioles du niveau sont dessinées en 3 appels (flyInst, bloc FLUIDITÉ)
   L.fireflies.push({ g, x, y, z, taken: false, ph: rnd() * 6 }); flyInst();
 }
+/** Paquet cadeau d'une tenue secrète : visible seulement de près, tinte à l'approche ; le toucher débloque la tenue (sauvegardée aussitôt). N'existe plus une fois trouvé. */
+function giftOutfit(id, x, y, z) {
+  if (prog.outfits.includes(id)) return null;
+  const g = new THREE.Group(); g.position.set(x, y, z); world.add(g);
+  const BC = [0, 0xff8fc0, 0x3fb6e8, 0xff7a3c, 0x7a6cf0, 0x9be6ff][id], RC = [0, 0xffe45c, 0xffffff, 0xffe45c, 0xffe45c, 0xff5a7a][id];
+  M(new THREE.BoxGeometry(0.5, 0.4, 0.5), BC, 0, 0.2, 0, g, 0); M(new THREE.BoxGeometry(0.56, 0.1, 0.56), lite(BC, 0.12), 0, 0.45, 0, g, 0);
+  M(new THREE.BoxGeometry(0.1, 0.42, 0.52), RC, 0, 0.21, 0, g, 0, false); M(new THREE.BoxGeometry(0.52, 0.42, 0.1), RC, 0, 0.21, 0, g, 0, false); M(new THREE.BoxGeometry(0.1, 0.12, 0.58), RC, 0, 0.45, 0, g, 0, false); M(new THREE.BoxGeometry(0.58, 0.12, 0.1), RC, 0, 0.45, 0, g, 0, false);
+  for (const s of [-1, 1]) { const b = M(sphere(0.12, 8, 6), RC, s * 0.1, 0.6, 0, g, 0, false); b.scale.set(1, 0.7, 0.5); b.rotation.z = s * 0.5; }
+  const gl = glow(0xfff2a0, 1.7, 0.5); gl.position.y = 0.35; g.add(gl);
+  const ph = rnd() * 6; let taken = false, chime = 0.5;
+  L.tick.push((t, dt) => {
+    if (taken) return; let dmin = 1e9, dget = 1e9;
+    for (const p of players) { if (p.down === 2) continue; const d = Math.hypot(p.pos.x - x, p.pos.y + 0.65 - y - 0.3, p.pos.z - z); dmin = Math.min(dmin, d); if (!p.down && (mode === 'duo' || p.id === active)) dget = Math.min(dget, d); }
+    const k = clamp((18 - dmin) / 4, 0, 1); g.visible = k > 0.02; g.scale.setScalar(k); g.position.y = y + Math.sin(t * 2 + ph) * 0.07; g.rotation.y = t * 0.9; gl.material.opacity = 0.35 + Math.sin(t * 3 + ph) * 0.15;
+    if (state !== 'play') return;
+    if (dmin < 11) { chime -= dt; if (chime <= 0) { chime = 1.4 + dmin * 0.12; snd(1760, 0.3, 'sine', 0.018 * (1 - dmin / 11) + 0.004, 1.01); setTimeout(() => snd(2349, 0.35, 'sine', 0.012 * (1 - dmin / 11) + 0.003), 120); fxSparkle(x, y + 0.5, z, [0xfff2a0, 0xffffff], 3, 1.2, 0.8, 0.6); } }
+    if (dget < 1.4) { taken = true; g.visible = false; prog.outfits.push(id); saveProg(); fxConfetti(x, y + 0.6, z, 80, 7); ring(x, y + 0.3, z, 0xfff2a0, 3, 0.6); fxSparkle(x, y + 0.6, z, [0xfff2a0, 0xffffff, BC], 24, 4, 1, 1.2);
+      [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => snd(f, 0.3, 'triangle', 0.07), i * 90)); showFound('Tenue trouvée : ' + OUTFITS[id].name + ' !'); }
+  });
+  return g;
+}
+/** Petit îlot d'accès à une cachette de tenue : dessus de c2, dessous en cône de c1 (solide, avec point de rattrapage non requis). */
+function outfitStep(x, top, z, r, c1, c2) {
+  M(new THREE.ConeGeometry(r, r * 1.3, 12).rotateX(Math.PI), c1, x, top - 0.35 - r * 0.65, z, world, 0); M(cyl(r, r * 0.92, 0.35, 14), c2, x, top - 0.175, z, world, 0); addCol(x, top, z, r, 0.5);
+}
+let foundT = 0;
+function showFound(txt) { const b = $('trouve'); b.textContent = txt; b.classList.add('on'); clearTimeout(foundT); foundT = setTimeout(() => b.classList.remove('on'), 5000); }
 function makeStar(parent, x, y, z) {
   const sh = new THREE.Shape();
   for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + Math.PI / 2, r = i % 2 ? 0.48 : 1; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -3020,7 +3057,8 @@ function updateEnemies(dt) {
       if (p.down || (mode !== 'duo' && p.id !== active)) continue;
       const dx = p.pos.x - e.x, dzz = p.pos.z - e.z, d = Math.hypot(dx, dzz);
       if (d > e.r + 0.5 || p.pos.y < e.y - 0.6 || p.pos.y > e.y + e.h) continue;
-      if (p.vel.y < -2 && p.pos.y > e.y + e.h * 0.5) { hurt(e, p, true); p.vel.y = 10.5; p.airJumps = 1; p.airDash = true; p.cutOK = false; p.sqV = 6; }
+      if (p.vel.y < -2 && p.pos.y > e.y + e.h * 0.5) { if (e.K.shell && e.flip <= 0) hurt(e, p, true); else if (e.flash <= 0.12) { e.sq = 1; e.flash = 0.14; snd(260, 0.18, 'sine', 0.06, 1.8); puff(e.x, e.y + e.h, e.z, [0xffffff, e.K.col], 6, 2.5, 2, 0.35, 1); }   // rebond pour rire : plus de dégâts (seule la carapace se retourne, pour pouvoir ensuite le calmer)
+        p.vel.y = 10.5; p.airJumps = 1; p.airDash = true; p.cutOK = false; p.sqV = 6; }
       else if (p.inv <= 0 && p.atkT <= 0 && !(e.K.duo && e.daze > 0) && e.flip <= 0 && e.ch !== 3) {
         const k = d > 1e-3 ? 1 / d : 0; p.vel.x = dx * k * 10; p.vel.z = dzz * k * 10; p.vel.y = 7.5; p.grounded = false; p.ground = null; p.dashT = 0; p.knock = 0.3; p.sqV = -5; if (e.ch !== 2) e.stun = 0.5; e.sq = 0.6; damage(p);
         snd(180, 0.2, 'sawtooth', 0.05, 0.5); puff(p.pos.x, p.pos.y + 1, p.pos.z, [0xffffff, 0xfff09a], 10, 4, 3, 0.45, 1.2);
@@ -3226,7 +3264,7 @@ function g14_bridge(x, y, z0, len, color, w = 3.8) {
   bake(g); g.traverse(m => { m.castShadow = false; });
   const cols = []; for (let z = z0 - 2; z > z0 - len + 1; z -= 2.5) cols.push(addCol(x, -999, z, 2.2, 0.5)); cols.push(addCol(x, -999, z0 - len + 0.8, 2.2, 0.5));
   const b = { k: 0, on: false };
-  b.set = (k) => { b.k = k; g.scale.z = Math.max(0.001, k); g.visible = k > 0.01; const on = k > 0.98; if (on !== b.on) { b.on = on; cols.forEach(c => moveCol(c, x, on ? y : -999, c.z)); } };
+  b.set = (k) => { b.k = k; g.scale.z = Math.max(0.001, k); g.visible = k > 0.01; const on = k > 0.98; if (on !== b.on) { b.on = on; cols.forEach(c => { moveCol(c, x, on ? y : -999, c.z); c.dx = c.dy = c.dz = 0; }); } };
   b.set(0); return b;
 }
 
@@ -3239,7 +3277,7 @@ function g14_dande(x, y, z, r = 2.0) {
   bake(g); g.traverse(m => { m.castShadow = false; });
   const col = addCol(x, -999, z, r * 0.92, 0.5), p = { g, col, x, y, z, k: 0, on: false };
   p.set = (k, quiet) => {
-    p.k = k; const s = Math.max(0.01, k); g.scale.set(s, s, s); g.visible = k > 0.02; const on = k > 0.85; moveCol(col, x, on ? y : -999, z);
+    p.k = k; const s = Math.max(0.01, k); g.scale.set(s, s, s); g.visible = k > 0.02; const on = k > 0.85; moveCol(col, x, on ? y : -999, z); col.dx = col.dy = col.dz = 0;
     if (on && !p.on && !quiet) { fxSparkle(x, y + 0.4, z, [0xffffff, 0xfff09a], 10, 3, 0.8, 1.1); snd(700 + (z % 5) * 40, 0.12, 'sine', 0.04, 1.3); }
     p.on = on;
   };
@@ -3310,11 +3348,11 @@ function buildLevel1d() {
   scat(0, 0, 0, 9, 8, [[6.2, -3, 2.5], [-6.2, -2, 1.7], [-3.6, -6.6, 1]]);
   m1_bk(() => { pond(0, 0, 0, 9, 0.85); }); lantern(-2.4, 0, -8); lantern(2.4, 0, -8.2, COL.pink);
   isl(4, 0, -15, 3.6); isl(-3, 0, -25, 3.8); prop('tulip', 5.3, 0, -15.4, { s: 0.8 }); prop('fern', -4.6, 0, -26, { s: 0.6 });
-  ronchon(-3, 0, -25, 'p', 0, 3);
+  ronchon(-3, 0, -25, 'p', 0, 3.5);
 
   // ───────── Zone 1 (rouge) : deux dalles, une pour chaque héros
   isl(0, 0, -36, 8, { cp: true });
-  const slP = slab(-3.6, 0, -39.5, 0), slL = slab(3.6, 0, -39.5, 1);
+  const slP = slab(-3.6, 0.18, -39.5, 0), slL = slab(3.6, 0.18, -39.5, 1);   // un peu au-dessus de l'herbe, sinon on ne les voit pas
   prop('signpost', 0, 0, -32, { rot: 3 }); tree(-6.4, 0, -34, 1.0, [0xffa8d0, 0xffc2a0, 0xd9b3ff], 'tree_round'); prop('mushroom_cluster', 6.6, 0, -33, { s: 0.8, rot: 1 });
   scat(0, 0, -36, 8, 6, [[-3.6, -39.5, 2.2], [3.6, -39.5, 2.2], [-6.4, -34, 1.5], [6.6, -33, 1.4], [0, -32, 1]]);
   isl(0, 0, -74, 8, { cp: true });
@@ -3329,7 +3367,7 @@ function buildLevel1d() {
   isl(0, H1, -97, 7.5, { cp: true });
   prop('mushroom_big', 5, H1, -95, { s: 0.85, rot: 0.5, tint: { A: COL.lilac, B: COL.pink }, solid: [0.4, 2.0] }); prop('crystal_cluster', -5.2, H1, -99, { s: 0.8, tint: { glow: COL.pink } });
   scat(0, H1, -97, 7.5, 5, [[5, -95, 1.6], [-5.2, -99, 1.5]]);
-  ronchon(2.5, H1, -97, 'p', 2, 3);
+  ronchon(2.5, H1, -97, 'p', 2, 4.5);
   isl(0, Y, -120, 8, { cp: true });
   tree(-6.2, Y, -122, 1.0, undefined, 'tree_tall'); prop('stump', 6, Y, -124, { s: 0.75, rot: 1, solid: [0.55, 0.75] }); lantern(-2.6, Y, -127); lantern(2.6, Y, -127, COL.pink);
   scat(0, Y, -120, 8, 6, [[-6.2, -122, 1.5], [6, -124, 1.4], [-2.6, -127, 1], [2.6, -127, 1]]);
@@ -3346,7 +3384,7 @@ function buildLevel1d() {
   isl(0, Y, -200, 8, { cp: true });
   prop('rock_tall', 5.6, Y, -203, { s: 0.7, rot: 2.6 }); prop('mushroom_big', -5.4, Y, -204, { s: 0.9, rot: 1.2, solid: [0.4, 2.0] });
   scat(0, Y, -200, 8, 6, [[5.6, -203, 1.6], [-5.4, -204, 1.5], [3.5, -196, 2.2]]);
-  ronchon(-3.5, Y, -203, 'm', 3, 4);
+  ronchon(-1, Y, -201, 'm', 3, 5);
   const plA = plate(-3.5, Y, -161.5, 0xff8fc0), plB = plate(3.5, Y, -196, 0x6ecbff);
   const dandes = [[1.5, Y + 0.3, -172.5], [-1.5, Y + 0.6, -179.5], [1.0, Y + 0.3, -186.5]].map(([x, y, z]) => g14_dande(x, y, z));
   isl(13, Y + 0.8, -178, 2.4); prop('tulip', 13.3, Y + 0.8, -178.4, { s: 0.7 });   // petite île secrète
@@ -3357,7 +3395,7 @@ function buildLevel1d() {
   isl(0, Y, -215, 3);   // marche entre l'île du relais et l'île aux quatre dalles
   isl(0, Y, -232, 10, { cp: true });
   const SO = [{ x: -7.5, id: 0, o: 3 }, { x: -2.5, id: 0, o: 1 }, { x: 2.5, id: 1, o: 4 }, { x: 7.5, id: 1, o: 2 }];
-  SO.forEach(s => { slab(s.x, Y, -234, s.id); s.was = false; s.lit = false; s.bulb = M(sphere(0.34, 10, 8), basic(0xcfd8e8), s.x, Y + 3.6, -234, world, 0, false); });
+  SO.forEach(s => { slab(s.x, Y + 0.18, -234, s.id); s.was = false; s.lit = false; s.bulb = M(sphere(0.34, 10, 8), basic(0xcfd8e8), s.x, Y + 3.6, -234, world, 0, false); });
   m1_bk(() => { SO.forEach(s => { for (let k = 0; k < s.o; k++) M(sphere(0.2, 8, 6), g14_COLS[(s.o - 1) * 2 % 7], s.x + (k - (s.o - 1) / 2) * 0.55, Y + 2.5, -234, world, 0, false); }); });
   tree(-9.6, Y, -229, 1.0, [0xb9f3ea, 0xd9b3ff, 0xffa8d0], 'tree_tall'); prop('mushroom_cluster', 9.4, Y, -229, { s: 0.9, rot: 2 }); lantern(-3, Y, -226); lantern(3, Y, -226, COL.pink);
   scat(0, Y, -232, 10, 7, [[-9.6, -229, 1.6], [9.4, -229, 1.5], [-7.5, -234, 2.2], [-2.5, -234, 2.2], [2.5, -234, 2.2], [7.5, -234, 2.2], [-3, -226, 1], [3, -226, 1]]);
@@ -3619,7 +3657,7 @@ function g24_basin(x, z, R, lo, hi) {
   const tex = waterTex.clone(); tex.needsUpdate = true; tex.repeat.set(5, 2);
   const mat = basic(0x58c8dc, { map: tex, transparent: true, opacity: 0.8, depthWrite: false });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.05, R - 0.05, 16, 44, 1), mat); body.position.set(x, lo - 8, z); body.renderOrder = 2; world.add(body);
-  const foam = new THREE.Mesh(new THREE.RingGeometry(R - 1.1, R + 0.05, 44), basic(0xffffff, { transparent: true, opacity: 0.65, depthWrite: false })); foam.rotation.x = -Math.PI / 2; world.add(foam);
+  const foam = new THREE.Mesh(new THREE.RingGeometry(R - 1.1, R + 0.05, 44), basic(0xffffff, { transparent: true, opacity: 0.65, depthWrite: false })); foam.rotation.x = -Math.PI / 2; foam.position.set(x, lo + 0.05, z); world.add(foam);
   // douves de la cuve : pieux seulement sur la moitié du fond (rien devant la caméra)
   { const sg = new THREE.Group(); world.add(sg); const n = 15;
     for (let i = 0; i < n; i++) { const a = Math.PI + (i + 0.5) / n * Math.PI, px = x + Math.cos(a) * (R + 0.15), pz = z + Math.sin(a) * (R + 0.15) * 0.999; M(cyl(0.3, 0.34, hi - lo + 4.2, 7), 0x9a6a48, px, (lo - 3 + hi + 1.2) / 2, pz, sg, 0.05); M(sphere(0.34, 8, 6), i % 2 ? 0xfff3e0 : 0xffd27a, px, hi + 1.25, pz, sg, 0.05, false); }
@@ -3659,19 +3697,33 @@ function g24_basin(x, z, R, lo, hi) {
 }
 
 /** Ronchons en duo : un fil doré relie les deux. Si l'un est calmé et que l'autre ne l'est pas dans les `win` secondes, le premier se réveille. */
-function g24_duo(a, b, win = 4.5) {
-  const D = { a, b, t: 0, win };
+function g24_duo(a, b, win = 4.5, tip = '') {
+  const D = { a, b, t: 0, win, tipDone: false };
   const pts = Array.from({ length: 9 }, () => new THREE.Vector3()), geo = new THREE.BufferGeometry().setFromPoints(pts), lm = new THREE.LineBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.95 });
   const line = new THREE.Line(geo, lm); line.frustumCulled = false; world.add(line);
+  // perles dorées sur le fil (le trait seul est trop fin pour se voir) + compte à rebours : un anneau qui se vide au-dessus du fil
+  const bm = basic(0xffd54a), beads = []; for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(sphere(0.13, 8, 6), bm); m.frustumCulled = false; world.add(m); beads.push(m); }
+  const cm = new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false }), cd = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.86, 28), cm); cd.renderOrder = 20; cd.visible = false; world.add(cd);
+  const mkTex = (l1, l2) => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 150; const c = cv.getContext('2d'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,250,235,0.94)'; c.strokeStyle = '#e0a830'; c.lineWidth = 6; c.beginPath(); c.roundRect(6, 6, 628, 138, 30); c.fill(); c.stroke(); c.fillStyle = '#7a4a10'; c.font = 'bold 40px sans-serif'; c.fillText(l1, 320, 48); c.font = '34px sans-serif'; c.fillText(l2, 320, 100); return new THREE.CanvasTexture(cv); };
+  const texA = mkTex(tip || 'Fil doré : deux Ronchons liés', 'Calmez-les presque en même temps !'), texB = mkTex('Vite, calmez l\'autre !', 'Le fil se tend... compte à rebours');
+  const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: texA, transparent: true, depthTest: false })); lab.scale.set(4.2, 0.98, 1); lab.renderOrder = 21; world.add(lab);
   const wake = (e) => { e.calm = false; e.calmT = 0; e.brows.visible = true; e.flower.visible = false; e.mouth.rotation.z = 0; e.mouth.position.y = 0.52; e.hp = e.K.hp; e.stun = 0; e.flash = 0.3; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false];
     ring(e.x, e.y + 0.3, e.z, 0xff6a5c, 3.5, 0.6); puff(e.x, e.y + 1, e.z, [0xff6a5c, 0xffffff], 12, 4, 3, 0.6, 1.2); [330, 262, 196].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sawtooth', 0.04, 0.6), i * 80)); };
   D.wake = wake;
+  let wasOne = false;
   L.tick.push((t, dt) => {
-    const A = a.calm, C = b.calm; line.visible = !(A && C);
-    if (A !== C) { D.t += dt; if (D.t > D.win) { wake(A ? a : b); D.t = 0; } } else D.t = 0;
+    const A = a.calm, C = b.calm, both = A && C; line.visible = !both; beads.forEach(m => { m.visible = !both; });
+    if (A !== C) { if (!wasOne) { const o = A ? b : a; ring(o.x, o.y + 0.3, o.z, 0xffd54a, 4.5, 0.7); puff(o.x, o.y + 1.2, o.z, [0xffd54a, 0xffffff], 14, 4, 3, 0.7, 1.2); snd(700, 0.2, 'triangle', 0.06, 1.8); } D.t += dt; if (D.t > D.win) { wake(A ? a : b); D.t = 0; } } else D.t = 0;
+    wasOne = A !== C;
     const k = clamp(D.t / D.win, 0, 1), P = pts;
     for (let i = 0; i < 9; i++) { const u = i / 8; P[i].set(lerp(a.x, b.x, u), lerp(a.y, b.y, u) + 0.85 - Math.sin(u * Math.PI) * 0.35 + Math.sin(t * 5 + i) * 0.04, lerp(a.z, b.z, u)); }
-    geo.setFromPoints(P); lm.color.setHex(k > 0.02 ? (Math.sin(t * (6 + k * 18)) > 0 ? 0xff5a4a : 0xffe08a) : 0xffd54a);
+    geo.setFromPoints(P); const hot = k > 0.02; lm.color.setHex(hot ? (Math.sin(t * (6 + k * 18)) > 0 ? 0xff5a4a : 0xffe08a) : 0xffd54a); bm.color.copy(lm.color);
+    beads.forEach((m, i) => { const u = (i + 1) / 8; m.position.set(lerp(a.x, b.x, u), lerp(a.y, b.y, u) + 0.85 - Math.sin(u * Math.PI) * 0.35 + Math.sin(t * 5 + u * 8) * 0.04, lerp(a.z, b.z, u)); m.scale.setScalar(1 + (hot ? 0.4 * Math.sin(t * 14 + i) : 0)); });
+    const mx = (a.x + b.x) / 2, my = Math.max(a.y, b.y) + 3.1, mz = (a.z + b.z) / 2;
+    cd.visible = hot && !both; if (cd.visible) { cd.position.set(mx, my, mz); cd.quaternion.copy(players[0].camera.quaternion); cd.scale.setScalar(Math.max(0.05, 1 - k)); cm.color.copy(lm.color); }
+    const near = !both && players.some(p => Math.hypot(p.pos.x - mx, p.pos.z - mz) < 15 && Math.abs(p.pos.y - a.y) < 6);
+    lab.visible = !both && (near || hot); lab.material.map = hot ? texB : texA; lab.position.set(mx, my + (hot ? 1.3 : 0), mz);
+    if (hot && !(A && C)) { const o = A ? b : a; o.flash = 0.25 * (Math.sin(t * 16) > 0 ? 1 : 0.3); }
   });
   return D;
 }
@@ -3707,7 +3759,7 @@ function buildLevel2d() {
   land(0, 0, -26, 9, { cp: true });
   birch(-6.8, 0, -22.5, 0.9); pine(7, 0, -22, 0.95); prop('log', -5.4, 0, -31.2, { rot: 1.1, s: 0.9 }); prop('barrel', 6.2, 0, -30.4); lantern(-3.2, 0, -33.4, COL.pink);
   scatter(0, 0, -26, 9, 9, SMALL, [[-6.8, -22.5, 1.2], [7, -22, 1.3], [-5.4, -31.2, 1.8], [6.2, -30.4, 1], [0, -34, 3]]); reeds(0, -26, 9, 8);
-  const rA = ronchon(-3.2, 0, -24, 'p', 1, 3.6), rB = ronchon(3.4, 0, -28, 'p', 1, 3.6); g24_duo(rA, rB, 4.5);
+  const rA = ronchon(-3.2, 0, -24, 'p', 1, 5.4), rB = ronchon(3.4, 0, -28, 'p', 1, 5.2); g24_duo(rA, rB, 4.5);
   const br1 = stepSet([[0, 0, -41], [2, 0, -49], [-2, 0, -57]], 1.9, g24_pad(1.9), 560, [0xffffff, 0xffc2e0]); let g1 = false, g1T = 0;
 
   // ───────── 2 · Premier bassin : Pim tient la vanne orange, Lou monte sur le nénuphar ; puis l'inverse
@@ -3730,7 +3782,7 @@ function buildLevel2d() {
   dk(0, 5, -174, 10, { cp: true, base: true });
   prop('market_stall', -7.2, 5, -172, { rot: 1.35, tint: { A: 0xff8fc0 }, solid: [1.3, 2.6] }); prop('barrel', 7.4, 5, -176.6); prop('log', 6.6, 5, -169, { rot: 0.6, s: 0.9 }); prop('signpost', -4, 5, -181.6, { rot: 0.1 });
   garland(post(-8, 5, -166.6, 5), post(8, 5, -166.6, 5), 9, 1.2); lantern(-3.2, 5, -181, COL.gold);
-  const rC = ronchon(-5, 5, -172, 'c', 3, 4.4), rD = ronchon(3.2, 5, -168.4, 'p', 3, 3.4), rE = ronchon(5.2, 5, -178.6, 'm', 3, 3.4); g24_duo(rD, rE, 5);
+  const rC = ronchon(-5, 5, -172, 'c', 3, 4.4), rD = ronchon(3.2, 5, -168.4, 'p', 3, 4.6), rE = ronchon(5.2, 5, -178.6, 'm', 3, 4); g24_duo(rD, rE, 5);
   const br2 = stepSet([[1, 5, -189], [-1.6, 5, -196], [1, 5, -203]], 1.9, g24_pad(1.9), 640, [0xffffff, 0xffc2e0]); let g2 = false, g2T = 0;
 
   // ───────── 5 · Troisième bassin : deux vannes à régler ENSEMBLE (orange + turquoise) pour porter le radeau
@@ -3814,7 +3866,7 @@ function buildLevel2d() {
     if (z < -158) return 'Un duo, un carapaçon : calmez-les tous pour déployer le pont de nénuphars vers le dernier bassin.';
     if (z < -108) return 'Ici, on vide le bassin : tenez la vanne, des pilotis émergent. Un héros vide, l\'autre traverse. Puis on inverse.';
     if (z < -62) return 'Vanne orange : Pim tient son pouvoir, l\'eau monte et porte le nénuphar de Lou. Puis Lou tient la vanne turquoise pour Pim.';
-    if (z < -12 && !g1) return 'Deux Ronchons liés par un fil doré : calmez-les presque en même temps, un chacun, sinon le premier se réveille.';
+    if (z < -10 && !g1) return 'Ces deux Ronchons sont liés par un fil doré : quand l\'un retrouve le sourire, il faut calmer l\'autre avant la fin du compte à rebours, sinon le premier se fâche de nouveau. Un héros pour chacun !';
     if (z < -12) return 'Le pont de nénuphars est déployé. Direction le Grand Barrage, les castors comptent sur vous !';
     return 'Bienvenue aux Chutes du Grand Barrage ! Les vannes des castors sont coincées : réglez-les à deux, un héros tient, l\'autre passe.';
   };
@@ -4072,7 +4124,7 @@ function buildLevel4d() {
   disc(14, 20.5, -178, 3.8, {}); const T2 = ronchon(14, 20.5, -178, 't', 4, 1.2);
   disc(0, 21, -197, 9, { cp: true });
   prop('signpost', -4, 21, -190.6, { rot: -0.2 }); lantern(7.4, 21, -192, 0xffd98a); lantern(-7.4, 21, -200, 0x9fd0ff); gemProp(6.4, 21, -203, 0.9, 0xff9fcf);
-  const A3 = g44_armor(ronchon(-1, 21, -199, 'm', 5, 3.6)); A3.K = { ...A3.K, sp: 2.2 };
+  const A3 = g44_armor(ronchon(0, 21, -197, 'm', 5, 6.5)); A3.K = { ...A3.K, sp: 2.2 };
 
   // ───────── 4 · La montée du phare : la spirale
   const mid = (k) => spiral[k];
@@ -4083,7 +4135,7 @@ function buildLevel4d() {
     if (s.k % 3 === 1 && !BIG[s.k]) gemProp(s.x + Math.sin(s.a + 1.57) * (s.r - 0.8), s.y, s.z + Math.cos(s.a + 1.57) * (s.r - 0.8), 0.5, 0xc9a8ff);
   }
   // les gros paliers
-  { const s = mid(3); lantern(s.x + 3, s.y, s.z + 1, 0xffd98a); const e = g44_armor(ronchon(s.x - 1, s.y, s.z - 1, 'p', 6, 2)); e.K = { ...e.K, sp: 2.4 }; }
+  { const s = mid(3); lantern(s.x + 3, s.y, s.z + 1, 0xffd98a); const e = g44_armor(ronchon(s.x, s.y, s.z, 'p', 6, 3.2)); e.K = { ...e.K, sp: 2.4 }; }
   { const s = mid(7); lantern(s.x + 3, s.y, s.z - 1, 0x9fd0ff); ronchon(s.x - 1, s.y, s.z, 't', 7, 1.6); }
   const gp = mid(10);
   const gdx = Math.cos(gp.a), gdz = -Math.sin(gp.a);
@@ -4102,7 +4154,7 @@ function buildLevel4d() {
     const e = smooth(clamp(ch, 0, 1)), warn = on && (gL.hold < 1.2 || gC.hold < 1.2) ? 0.6 + 0.4 * Math.sin(t * 22) : 1;
     gate.g.visible = e > 0.04; gate.g.scale.setScalar(0.3 + 0.7 * e); gate.mat.opacity = 0.85 * warn; gate.h.material.opacity = 0.2 + 0.3 * e;
   };
-  { const s = mid(14); lantern(s.x + 3, s.y, s.z, 0xffd98a); const e = g44_armor(ronchon(s.x - 1, s.y, s.z + 1, 'm', 8, 2.4)); e.K = { ...e.K, sp: 2.2 }; ronchon(s.x + 1, s.y, s.z - 2, 't', 9, 1.2); }
+  { const s = mid(14); lantern(s.x + 3, s.y, s.z, 0xffd98a); const e = g44_armor(ronchon(s.x, s.y, s.z, 'm', 8, 3.1)); e.K = { ...e.K, sp: 2.2 }; ronchon(s.x + 1, s.y, s.z - 2, 't', 9, 1.2); }
 
   // ───────── 5 · Le sommet : l'arène, la lanterne du phare et la Comète Grognon
   M(cyl(2.6, 3.2, YT - SEA - 1, 14), toonOwn(0xf4ecff, { emissive: 0xc9b8ff, emissiveIntensity: 0.25, transparent: true, opacity: 0.55, depthWrite: false }), 0, SEA + (YT - SEA - 1) / 2, TZ, world, 0, false);
@@ -4457,7 +4509,7 @@ function buildLevel5d() {
   w5_isle(0, Y, -250, 8, { cp: true, depth: 10 });
   const s6a = g54_src(-5.4, Y, -252.4, { dur: 45 }), s6b = g54_src(5.4, Y, -252.4, { dur: 45 });
   const r6 = g54_ribbon([[0, Y, -258.6], [-3, Y, -266], [3, Y, -274], [0, Y, -282.6]], 2, [s6a, s6b], { w: 4 });
-  const e5 = ronchon(2, Y + 0.1, -247, 'g', 2, 4), e6 = ronchon(-3, Y + 0.1, -255, 'c', 2, 3.5);
+  const e5 = ronchon(1, Y + 0.1, -248, 'g', 2, 5), e6 = ronchon(-2, Y + 0.1, -253, 'c', 2, 4.5);
   w5_tree(-6.6, Y, -246, 0.95); w5_tree(6.8, Y, -246.4, 0.9); w5_rock(0, Y, -256.4, 0.7); w5_crystal(-7, Y, -252, 0.9); w5_crystal(7.2, Y, -250, 0.9);
   g53_sign(-3, Y, -245, -0.3, 'ball');
 
@@ -4734,7 +4786,7 @@ function buildLevel1c() {
   m1_bk(() => { pond(0, 0, 0, 9, 0.85); }); lantern(-2.4, 0, -8); lantern(2.4, 0, -8.2, COL.pink);
   island(4, 0.4, -17, 3.6); island(-3, 0.8, -26, 3.8); prop('tulip', 5.3, 0.4, -17.4, { s: 0.8 }); prop('fern', -4.6, 0.8, -27, { s: 0.6 });
   instProp('clover_patch', [[3, 0.4, -16.4, 0.8, 1], [-2.4, 0.8, -25, 0.8, 4]]);
-  ronchon(-3, 0.8, -26, 'p', 0, 3);
+  ronchon(-3, 0.8, -26, 'p', 0, 3.5);
 
   // ───────── Zone 1 : le moulin seul et le pont-levis (apprentissage)
   island(0, 1.2, -44, 9, { cp: true });
@@ -4767,7 +4819,7 @@ function buildLevel1c() {
   const lift2 = g13_lift(0, -112, 1.2, TOP); let h2 = 0, top2 = false;
   tree(-7.4, 1.2, -106, 1.0, undefined, 'tree_round'); prop('mushroom_cluster', 7.6, 1.2, -106, { s: 0.9, rot: 2 }); prop('bush_flower_a', -7.4, 1.2, -118, { s: 0.75, rot: 1, tint: { C: COL.sky } });
   scatter(0, 1.2, -112, 10, 8, ['fern', 'tulip', 'daisy', 'rock_a', 'bush_berry', 'daisy'], [[-4.8, -112, 3], [4.8, -112, 3], [0, -112, 3], [-7.4, -106, 1.5], [7.6, -106, 1.5], [-7.4, -118, 1.5]]);
-  ronchon(-3.5, 1.2, -120, 'p', 0, 3);
+  ronchon(-4.5, 1.2, -116, 'p', 0, 3.3);
   island(0, TOP, -121.5, 3.0); prop('daisy', 0.8, TOP, -121.8, { s: 0.8 });   // marche à la sortie du nuage-ascenseur
   island(0, TOP, -137, 8, { cp: true });
   prop('mushroom_big', 4.6, TOP, -141, { s: 0.9, rot: 0.5, tint: { A: COL.lilac, B: COL.pink }, solid: [0.4, 2.0] }); prop('crystal_cluster', -5.4, TOP, -140, { s: 0.8, tint: { glow: COL.pink } });
@@ -4800,7 +4852,7 @@ function buildLevel1c() {
   island(0, TOP, -199, 8, { cp: true });
   prop('rock_tall', 5.6, TOP, -203, { s: 0.7, rot: 2.6 }); prop('mushroom_big', -5.4, TOP, -203, { s: 0.9, rot: 1.2, solid: [0.4, 2.0] });
   scatter(0, TOP, -199, 8, 6, ['fern', 'tulip', 'daisy', 'bush_berry', 'daisy'], [[5.6, -203, 1.6], [-5.4, -203, 1.5]]);
-  ronchon(3.4, TOP, -199, 'p', 0, 3.5);
+  ronchon(3.4, TOP, -199, 'p', 0, 4.5);
 
   // ───────── Zone 4 : la grande ronde de trois moulins autour de la fleur d'arrivée
   island(0, TOP, -213, 2.8); prop('tulip', 0.6, TOP, -213.3, { s: 0.7 });   // marche avant la grande île
@@ -5031,26 +5083,26 @@ function buildLevel4c() {
   disc(0, 0, -39, 8, { cp: true });
   prop('signpost', -4.5, 0, -33.6, { rot: -0.3 }); lantern(5.6, 0, -43.6, 0xffd98a); lantern(-6.4, 0, -36, 0x9fd0ff); gemProp(6.6, 0, -37.6, 0.8, 0x9fd8ff); gemProp(-1.5, 0, -45.6, 0.7, COL.pink);
   disc(-19, 0, -41, 3.5, {}); disc(20, 0, -35, 3, {});
-  const R1 = g43_armor(ronchon(-2, 0, -40, 'p', 1, 3.2)); R1.K = { ...R1.K, sp: 2.2 };
+  const R1 = g43_armor(ronchon(-2, 0, -40, 'p', 1, 4.6)); R1.K = { ...R1.K, sp: 2.2 };
 
   // ───────── 2 · Le chemin gardé : un nuage doré (Pim) puis un nuage rose (Lou) ; au retour, les rôles s'inversent
   const C1 = cloud('or', 0, 1.5, -54, 2.6, { ax: 1.2, per: 8, ph: 1 }), C2 = cloud('rose', 1, 3, -62.5, 2.6, { ax: 1.2, per: 9, ph: 4 });
   disc(0, 3, -77, 8, { cp: true });
   prop('signpost', 4.4, 3, -71.6, { rot: 0.2 }); lantern(-6.2, 3, -73.6, 0xffd98a); lantern(6.6, 3, -78, 0xff9fcf); gemProp(-5.4, 3, -82, 0.8, 0xc9a8ff); gemProp(6, 3, -83, 0.7, 0x9fd8ff);
   disc(-21, 3, -80, 3.5, {}); disc(21, 3, -78, 3, {});
-  ronchon(3.4, 3, -79, 'p', 2, 3.6);
+  ronchon(3.4, 3, -79, 'p', 2, 4.6);
 
   // ───────── 3 · Le récif d'îlots, puis l'île du Ronchon blindé (une grande carapace d'étoiles)
   disc(-8, 3.4, -93, 3, {}); disc(-13, 4, -102, 3, {}); disc(-6, 4.6, -110, 3, {});
   disc(0, 4.6, -122, 9, { cp: true });
   prop('signpost', 3.4, 4.6, -114.4, { rot: 0.2 }); lantern(-7.4, 4.6, -116, 0xffd98a); lantern(7.6, 4.6, -118, 0x9fd0ff); gemProp(-7, 4.6, -126, 0.9, 0xff9fcf); gemProp(6.8, 4.6, -125.6, 0.8, 0x9fd8ff);
-  const R3 = g43_armor(ronchon(-2, 4.6, -121, 'm', 3, 4)); R3.K = { ...R3.K, sp: 2.2 };
+  const R3 = g43_armor(ronchon(-2, 4.6, -121, 'm', 3, 5)); R3.K = { ...R3.K, sp: 2.2 };
 
   // ───────── 4 · L'escalier de brume : un grand nuage violet, trop haut pour sauter, qui demande les deux pouvoirs à la fois
   const D = cloud('dbl', 0, 7.6, -136, 3.6, { ax: 1.4, per: 10, ph: 0.3, hold: 4 });
   disc(GX, GY, -149, 8, { cp: true });
   lantern(-6.2, GY, -146, 0xffd98a); lantern(6.4, GY, -146, 0x9fd0ff); gemProp(-5, GY, -154.6, 0.9, 0xc9a8ff); gemProp(5.4, GY, -154, 0.8, COL.gold); gemProp(0, GY, -156, 1, COL.pink);
-  const R4 = ronchon(4, GY, -151.6, 'p', 4, 2.6);
+  const R4 = ronchon(4, GY, -151.6, 'p', 4, 3.6);
   makeStar(world, GX, GY + 1, GZ);
 
   // ───────── lucioles (25)
@@ -5816,6 +5868,8 @@ function buildLevel2() {
   instProp('grass_tuft_b', [[-7.8, 20, -92.4, 0.8, 1], [7.9, 20, -93.6, 0.8, 2], [-3.0, 20, -88.0, 0.7, 3], [3.4, 20, -87.8, 0.7, 4], [7.2, 20, -98.6, 0.7, 5]]);
   instProp('clover_patch', [[-2.0, 20, -90.0, 0.7, 1], [2.4, 20, -91.0, 0.7, 2], [-4.2, 20, -96.0, 0.6, 3]]);
   prop('flower_bed_a', -7.0, 20, -97.0, { s: 0.55, rot: 1, tint: { A: 0xff8fc0 } }); prop('flower_bed_b', 6.9, 20, -96.6, { s: 0.6, rot: 2 });
+  // cachette de la tenue du monde 1 : une chaîne de feuilles flottantes à droite de l'île du bourgeon (planer entre chaque), cadeau au bout
+  outfitStep(15.5, 20.8, -53.5, 1.9, 0x58b86a, 0x7fe07f); outfitStep(23.5, 22.5, -48.5, 1.9, 0x58b86a, 0x7fe07f); outfitStep(30, 24.5, -40.5, 2.5, 0x58b86a, 0x9be27a); giftOutfit(1, 30, 24.5, -40.5);
   // surprise : la carotte géante. Reste un moment sur les fanes de carotte (devant à gauche) et… pop !
   const carrot = { g: null, k: 0, v: 0, held: 0, up: 0, n: 0, x: -4.8, z: -89.2 };
   prop('carrot_patch', carrot.x, 20, carrot.z, { s: 0.45, rot: 0.6 });
@@ -6030,6 +6084,8 @@ function buildLevel3() {
   setSky(0x3f9be8, 0x9fdcf5, 0xe6f7e4, 0xb8e6c0, 0xfff4dc, 2.5, 0xffffff);
   const WY = -1.6, PAL = { grass: 0x86d977, lip: 0x4fb873, dirt: 0xc79a6e, flora: ['bluebell', 'daisy'] };
   L.powers = ['vent', 'glace']; L.winPos = [0, 0, -329];
+  // cachette de la tenue du monde 2 : un îlot mousseux derrière la caméra du départ, à gauche (un grand bond, il faut planer)
+  outfitStep(-17, 0.6, 9.5, 2.1, 0x7a8aa8, 0x8fdc7a); giftOutfit(2, -17, 0.6, 9.5);
   L.hints = [
     [-24, 'Bienvenue dans la Vallée des Rivières ! Ici, tomber à l\'eau te ramène au dernier point de passage. Saute de rocher en rocher.'],
     [-41, 'Pim, maintiens ton Souffle sur le moulinet : il treuille le radeau. Lou, monte dessus !'],
@@ -7285,6 +7341,8 @@ function buildLevel8() {
   const LY = -7, PAL = { grass: 0x6e5868, lip: 0x422c3c, dirt: 0x2e1e2a, deco: false };
   const ROSE = 0xff7ac0, TURQ = 0x5ee6e0, GOLD = 0xffd24a, GHOST = 0xfff0a0;
   L.powers = ['chant', 'lueur']; L.winPos = [14, 4, -211];
+  // cachette de la tenue du monde 3 : deux rochers de basalte au-dessus de la lave, derrière la caméra du départ (bond, double saut, planer)
+  outfitStep(-12, 0.9, 14, 1.8, 0x3a2a40, 0x6a4a5a); outfitStep(-22, 2.4, 20, 2.3, 0x3a2a40, 0x7a5a6a); giftOutfit(3, -22, 2.4, 20);
   lava(LY); f33_init(); const F = L.f33, V = new THREE.Vector3();
   const land = (x, top, z, r, o = {}) => island(x, top, z, r, { depth: top - LY + 2.5, ...PAL, ...o });
   const ROCKS = M3_ROCKS;
@@ -8071,6 +8129,8 @@ function buildLevel10() {
 function buildLevel11() {
   const SEA = -9, CZ = -112, YT = 27, YM = 17.75, YD = 8.5;
   L.grav = 0.45; L.powers = ['archeA', 'archeB']; L.winPos = [0, 12, -192]; L.rayMax = 60;
+  // cachette de la tenue du monde 4 : deux astéroïdes qui montent à gauche du petit îlot du départ (gravité faible : bonds longs)
+  outfitStep(-22, 5, 0, 1.8, 0x5a4fa0, 0x9a8cf0); outfitStep(-34, 9, -8, 2.3, 0x5a4fa0, 0xb0a4ff); giftOutfit(4, -34, 9, -8);
   starSea(SEA);
   const S = o42_init(), SKY = o42_zone(0xf6f0ff, 0, true), Z1 = o42_zone(0xff7ab8, 0), Z2 = o42_zone(0x5fe8c0, 0);
   const m4 = m4_begin({ seed: 42, dust: 0xe6dcff });
@@ -9264,6 +9324,8 @@ function buildLevel13() {
   setSky(0x2c58b8, 0x6c9fea, 0xb8cdfc, 0x8ba3e6, 0xeaf1ff, 1.78, 0xdbe7ff); scene.fog.color.set(0xa6bff2);   // lumière de grotte : plus bleue, plus douce
   const S = g52_begin(), R = S.R;
   L.powers = ['lueur', 'chant']; L.winPos = [0, -26.2, -235.5];
+  // cachette de la tenue du monde 5 : deux blocs de glace à droite de la deuxième île, dans l'ombre de la grotte (bond, double saut, planer)
+  outfitStep(18, -5.4, -49, 1.9, 0x9cc8ee, 0xeaf6ff); outfitStep(27, -3, -56, 2.4, 0x9cc8ee, 0xffffff); giftOutfit(5, 27, -3, -56);
   const FX = [0xffffff, 0xbfeaff, 0xffd98a, 0xc9b8ff], yA = -6.3, yB = -15.3, yC = -16, yD = -18, yE = -26.3;
 
   // ───────── 0 · Le vallon : neige, sapins, et l'entrée du gouffre
@@ -10036,18 +10098,18 @@ function buildLevel14() {
 const WORLDS = ['Les Jardins du Ciel', 'La Vallée des Rivières', 'Le Volcan Ronfleur', 'La Mer des Étoiles', 'Les Cimes de Givre'];
 const LEVELS = [
   { world: 0, tuto: true, name: 'Le Jardin des Premiers Pas', build: buildLevel0, tune: 0 },
-  { world: 0, name: 'Les Îles Suspendues', par: 360, build: buildLevel1 },
-  { world: 0, name: 'Le Potager des Géants', par: 360, build: buildLevel2 },
-  { world: 0, name: 'La Ronde des Moulins', par: 510, build: buildLevel1c, tune: 0 },
-  { world: 0, name: 'Le Pont de l\'Arc-en-Ciel', par: 540, build: buildLevel1d, tune: 0 },
-  { world: 1, name: 'Le Bois aux Nénuphars', par: 630, build: buildLevel3 },
-  { world: 1, name: 'Le Village des Castors', par: 660, build: buildLevel4, tune: 2 },
-  { world: 1, name: 'Le Jardin des Miroirs', par: 540, build: buildLevel5, tune: 1 },
-  { world: 1, name: 'Les Chutes du Grand Barrage', par: 570, build: buildLevel2d, tune: 2 },
-  { world: 2, name: 'Le Cratère qui Ronfle', par: 480, build: buildLevel6, tune: 3 },
-  { world: 2, name: 'Le Carrefour des Trois Braises', par: 420, build: buildLevel7, tune: 3 },
-  { world: 2, name: 'Les Forges de Cristal', par: 570, build: buildLevel8, tune: 3 },
-  { world: 2, name: 'Le Cœur du Volcan', par: 510, build: buildLevel9, tune: 3 },
+  { world: 0, name: 'Les Îles Suspendues', par: 140, build: buildLevel1 },
+  { world: 0, name: 'Le Potager des Géants', par: 140, build: buildLevel2 },
+  { world: 0, name: 'La Ronde des Moulins', par: 200, build: buildLevel1c, tune: 0 },
+  { world: 0, name: 'Le Pont de l\'Arc-en-Ciel', par: 220, build: buildLevel1d, tune: 0 },
+  { world: 1, name: 'Le Bois aux Nénuphars', par: 250, build: buildLevel3 },
+  { world: 1, name: 'Le Village des Castors', par: 260, build: buildLevel4, tune: 2 },
+  { world: 1, name: 'Le Jardin des Miroirs', par: 220, build: buildLevel5, tune: 1 },
+  { world: 1, name: 'Les Chutes du Grand Barrage', par: 230, build: buildLevel2d, tune: 2 },
+  { world: 2, name: 'Le Cratère qui Ronfle', par: 190, build: buildLevel6, tune: 3 },
+  { world: 2, name: 'Le Carrefour des Trois Braises', par: 170, build: buildLevel7, tune: 3 },
+  { world: 2, name: 'Les Forges de Cristal', par: 230, build: buildLevel8, tune: 3 },
+  { world: 2, name: 'Le Cœur du Volcan', par: 200, build: buildLevel9, tune: 3 },
   { world: 3, name: 'Le Port des Comètes', build: buildLevel10, tune: 4 },
   { world: 3, name: 'L\'Observatoire des Deux Lunes', build: buildLevel11, tune: 4 },
   { world: 3, name: 'Le Récif des Nébuleuses', build: buildLevel4c, tune: 4 },
@@ -10057,13 +10119,15 @@ const LEVELS = [
   { world: 4, name: 'La Crête des Bourrasques', build: buildLevel14, tune: 5 },
   { world: 4, name: 'Le Sommet des Aurores', build: buildLevel5d, tune: 5 },
 ];
+/** Lucioles ajoutées (posées sur des sols près du parcours) pour que lucioles + bonus des défis = prix total de la boutique (1 056). Clés : indice dans LEVELS. */
+const EXTRA_FLY = {"1":[[0,1.5,4.95],[7.27,10,-88.04],[4.4,10.5,-78],[0.54,2,-27.67],[4.95,1.5,0],[-4.95,1.5,0],[0,10.5,-82.4],[-3.11,7.5,-34.89],[0,20.5,-98.78],[-3.7,20.5,-107.69],[3.69,20.5,-107.7],[0,10.5,-73.6],[3.11,7.5,-41.11],[3.5,1.5,3.5],[-3.5,1.5,3.5],[-3.5,1.5,-3.5],[3.5,1.5,-3.5],[0,7.5,-33.6],[0,7.5,-42.4],[3.11,10.5,-74.89],[3.11,10.5,-81.11],[0.54,2,-24.33],[-3.69,20.5,-100.31],[4.73,10,-89.96],[4.4,7.5,-38]],"2":[[3.85,8.5,-21],[3.5,1.5,-3.5],[3.31,21.5,-98.31],[-3.5,1.5,-3.5],[0,8.5,-24.85],[0,8.5,-17.15],[0,21.5,-90.33],[-2.72,21.5,-51.78],[3.5,1.5,3.5],[-3.31,21.5,-91.69],[0,21.5,-99.67],[0,21.5,-50.65],[-2.72,8.5,-23.72],[2.72,8.5,-23.72],[-2.72,8.5,-18.28],[2.72,8.5,-18.28],[4.68,21.5,-95],[0,1.5,4.95],[-3.31,21.5,-98.31],[3.85,21.5,-54.5],[-4.95,1.5,0]],"3":[[1.54,11.7,-213],[0,11.7,-123.15],[4.25,2.7,-97.62],[-3.5,11.7,-156.5],[0,1.5,4.95],[3.89,2.7,-108.11],[-7.7,11.7,-234],[5.44,11.7,-228.56],[-3.11,2.7,-79.89],[3.5,2.7,-40.5],[-3.89,2.7,-108.11]],"4":[[0,8,-310.8],[0,1.6,4.95],[4.4,8,-120],[0,8,-293.2],[-4.4,8,-158],[4.4,8,-200],[0,1.6,-69.6]],"5":[[7.47,5.1,-182.34],[-4.67,1.5,-337.67],[3.5,1.5,-78.5],[0,1.5,5.5],[-5.5,1.5,-288],[-6.67,5.1,-1.15],[-4.67,1.5,-328.33],[-4.4,1.5,-32],[3.5,1.5,-187.5],[4.67,1.5,-337.67],[5.5,1.5,0],[3.5,1.5,-180.5],[0,1.5,-282.5],[0,1.5,-293.5],[0,1.5,-36.4]],"6":[[-9.76,1.5,-68.64],[-0.56,1.5,-279.07],[-6.6,8.5,-350],[5.33,3.5,-116.9],[0,1.5,5.5],[-0.24,1.5,-71.36],[0,1.5,-256.5],[3.5,8.5,-353.1],[-3.5,1.5,-22.5],[-0.62,3.5,-156.82],[1.1,3.5,-111.33],[5.5,1.5,0],[-5.5,1.5,0],[10.9,3.5,-112.67],[2.07,10.5,-181.62]],"7":[[5.44,1.5,-227.45],[5.06,1.5,-166.94],[-5.44,1.5,-216.55],[6.05,1.5,-126],[-3.89,1.5,-84.89],[-6.05,1.5,0],[2.5,1.5,-179.15],[-5.45,1.5,-227.44],[16.99,4.5,-114.35],[17.01,4.5,-131.65],[0,1.5,-119.95],[-3.89,1.5,-77.11],[-4.95,7.5,-242],[3.89,1.5,-32.11],[0,1.5,-132.05],[-3.89,1.5,-39.89],[0,1.5,-214.3],[7.7,1.5,-222],[-7.7,1.5,-222]],"8":[[0,1.5,-72.12],[2.5,11.5,-285.7],[1,1.5,-13.5],[-3.89,6.5,-170.11],[7.7,11.5,-278],[-7.7,11.5,-278],[2.92,1.5,-65.08]],"9":[[-5.45,-8.5,-41.44],[5.44,-8.5,-30.56],[-3.5,-6.5,-99.5],[6.53,5.9,-127.89],[-2.72,11.5,-120.72],[-39.7,-4.5,-71.07],[39.7,-4.5,-71.07],[44.93,-8.5,-39.7],[-3.11,1.5,5.11],[-3.5,-6.5,-92.5],[3.5,-6.5,-99.5],[-47.7,-8.5,-41.62],[-44.93,-4.5,-67.7],[44.93,-4.5,-67.7],[0,-8.5,-43.7],[7.7,-8.5,-36],[-7.7,-8.5,-36],[0,-8.5,-28.3]],"10":[[0.54,1.5,-74.33],[0,1.5,-63.4],[5.06,1.5,-24.94],[-5.06,1.5,-35.06],[-2.72,1.5,6.72],[-16.63,-1.3,-30.23],[-30.44,-1.3,-30.54],[-23.46,14.5,-51.69],[-8.26,1.62,-39.78],[0,1.5,-37.15],[-7.15,1.5,-30],[0,1.5,-22.85],[-18.31,14.5,-53.46],[2.72,1.5,6.72],[7.15,1.5,-30],[32.51,1.5,-34.94]],"11":[[18.42,1.9,-14.72],[-17.2,2.1,-13.63],[0,1.5,-50.1],[4.67,1.5,-29.33],[-4.67,1.5,-38.67],[-0.6,1.5,-15.54],[-2.72,1.5,6.72],[2.72,1.5,6.72],[16.44,1.9,-9.73],[-17.58,2.1,-8.28],[0,1.5,-40.6],[6.6,1.5,-34],[0,1.5,-27.4],[17.93,5.5,-208.02],[23.57,5,-58.69]],"12":[[14.33,48.5,-82.32],[-14.33,48.5,-82.32],[-4.28,48.5,-94.28],[14.33,48.5,-96.32],[6.05,48.5,-90],[-13.81,48.5,-98.57],[-11.97,6.5,-9.27],[-4.28,48.5,-85.72],[-2.53,1.5,4.53],[0.44,16.5,-52.23],[21.06,26.5,-17.72],[8.43,37.5,-19.03],[-2.53,1.5,-0.53],[0.23,16.5,-47.56],[-10.02,6.5,-4.73],[-4.23,16.5,-52.44]],"13":[[-5.45,39.5,-227.44],[-3.5,13.5,-115.5],[7.7,39.5,-222],[-52.11,28.5,-183.95],[52.11,28.5,-183.95],[-3.89,1.5,-1.89],[2.72,13.5,-45.28],[-3.89,1.5,5.89],[-7.96,57.5,-296.74],[3.5,13.5,-115.5],[-1,13.5,-108.5],[3.89,1.5,-1.89],[52.32,15.5,-147.14],[-58.05,28.5,-182.11],[58.05,28.5,-182.11],[-53.95,28.5,-189.89]],"14":[[13.68,19.25,-93.07],[0.61,22,-110.12],[2.85,28.5,-74.37],[-12.2,28.5,-76.18],[18.12,28.5,-73.78],[34.72,28.5,-96.83],[-34.72,28.5,-96.83]],"15":[[-3.5,5.8,-118.5],[3.5,5.8,-125.5],[-3.11,1.2,-35.89],[-3.5,1.2,3.5],[-3.11,4.2,-73.89],[3.11,11.8,-145.89],[3.11,1.2,-42.11],[0,1.2,-4.95],[3.11,4.2,-80.11],[0,11.8,-153.4],[0,5.8,-117.05],[4.95,5.8,-122]],"16":[[-0.6,22.5,-211.04],[4.67,53.5,-223.33],[-6.6,53.5,-228],[-15.64,40.1,-217.62],[15.53,48.6,-216.23],[9.28,24.1,-213.21],[15.38,51.8,-236.6],[0.14,33,-245.25],[15.55,29.2,-236.37],[15.92,26,-218.9]],"17":[[-3.31,5.2,-162.69]],"18":[[-2.33,-14.6,-137.33],[4.73,-24.9,-233],[4.95,1.4,0],[-4.95,1.4,0],[-4.73,-24.9,-233],[0,1.4,-4.95],[2.33,-14.6,-132.67],[0,1.4,4.95],[0,-24.9,-228.27],[5.28,-4.9,-46]],"19":[[0.43,15.2,-161.47],[-0.2,10.4,-100.17],[6.67,18.6,-277.77]],"20":[[0,7.3,-285.6],[8.55,7.2,-312.56],[0,1.8,4.95],[-3.48,2,-155.34],[-0.61,1.8,-73.32],[8.93,2,-137.75],[3.5,1.8,-108.5],[-8.56,7.2,-312.56],[4.3,7.2,-207.71],[0,1.8,-116.95]]};
 let curLevel = -1;
 function loadLevel(i) {
   if (world) { scene.remove(world); world.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine) && !o.geometry.userData.lib) o.geometry.dispose(); }); }
   world = new THREE.Group(); scene.add(world);
   for (const k in L) delete L[k];   // aucun reste du niveau précédent (états g51, w5, cercle d'arrivée, grand final…)
   Object.assign(L, { solution: null, colliders: [], plates: [], fireflies: [], targets: [], tick: [], tufts: [], hints: [], powers: [], update: null, done: false, winT: 0, winShown: false, winPos: [0, 0, 0], winText: '', collected: 0, waterY: null, enemies: [], statics: [], onStrike: null, cull: [], sockets: [], arches: null, mirrors: [], emitters: [], receivers: [], seeds: [], shots: [], tipT: 7, lava: false, volc: null, jets: [], rayMax: 70, hintFn: null, lavaM: null, onStrike: null, grav: 1, playerHook: null });
-  seed = 1234 + i * 977; curLevel = i; plain = false; LEVELS[i].build(); finishLevel(); setTheme(LEVELS[i].tune ?? LEVELS[i].world);
+  seed = 1234 + i * 977; curLevel = i; plain = false; LEVELS[i].build(); (EXTRA_FLY[i] || []).forEach(q => firefly(q[0], q[1], q[2])); finishLevel(); setTheme(LEVELS[i].tune ?? LEVELS[i].world);
   players.forEach((p, k) => { p.spawn.set(k ? 1.3 : -1.3, 0, 3); respawn(p, true); p.rot = p.face = Math.PI; p.cam3.yaw = 0; p.cam3.pitch = TUNE.camPitch; p.cam3.target.copy(p.pos); p.powCd = 0; p.latch = false; p.atkT = p.inv = p.knock = 0; p.hp = 3; p.down = 0; p.carry = null; p.tpCd = 0; p.cpRef = null; });
   L.cpS = cpSnap(null); L.cpG = null; L.wipe = null; $('wipe').classList.remove('on'); $('wipe').style.display = 'none';
   refreshTags(); precompile();
@@ -10097,12 +10161,12 @@ const VEGS = [
 ];
 const ACCS = ['Aucun', 'Chapeau de paille', 'Couronne', 'Lunettes', 'Nœud papillon', 'Fleur', 'Bonnet', 'Casquette', 'Écharpe', 'Antennes', 'Chapeau de magicien', 'Auréole d\'étoiles', 'Couronne de fleurs', 'Casque de cosmonaute', 'Chapeau de pirate', 'Auréole de lucioles', 'Toque de cuisinier', 'Chapeau de fête', 'Diadème doré', 'Cape étoilée'];
 /** Boutique : les lucioles récoltées (meilleur score de chaque niveau, cumulé) sont une monnaie commune aux deux héros ; un accessoire acheté sert aux deux. */
-const ACC_PRICE = [0, 10, 50, 20, 15, 10, 30, 25, 35, 40, 60, 80, 30, 90, 55, 75, 40, 35, 0, 0];   // 18 et 19 : trophées (voir TROPH)
+const ACC_PRICE = [0, 8, 40, 16, 12, 8, 24, 20, 28, 32, 48, 64, 24, 72, 44, 60, 32, 28, 0, 0];   // 18 et 19 : trophées (voir TROPH)
 /** Légumes : le petit pois et la carotte sont offerts, les autres s'achètent aussi à la boutique. */
-const VEG_PRICE = [0, 0, 40, 25, 35, 50];
+const VEG_PRICE = [0, 0, 32, 20, 28, 40];
 /** Armes jouets (bois, mousse, caoutchouc) : elles changent l'objet tenu, le geste, le son et les effets du coup (touche du tourbillon), JAMAIS ses règles (même durée, même délai, même portée). 0 = aucune : le tourbillon d'origine. */
 const WPNS = ['Aucune', 'Bâton de bois', 'Épée en bois', 'Nunchaku en mousse', 'Marteau en caoutchouc', 'Baguette magique', 'Louche géante', 'Sucette géante', 'Baguette arc-en-ciel'];
-const WPN_PRICE = [0, 30, 45, 60, 75, 90, 70, 100, 0];   // 8 : trophée
+const WPN_PRICE = [0, 24, 36, 48, 60, 72, 56, 80, 0];   // 8 : trophée
 /** Trophées : ne s'achètent pas, se débloquent avec le total d'étoiles (défis réussis). TROPH[type][numéro] = étoiles requises. */
 const TROPH = { a: { 18: 15, 19: 60 }, w: { 8: 35 } };
 /** Gestes des armes : les nouvelles reprennent le mouvement d'une arme existante (louche = épée, sucette et arc-en-ciel = baguette) mais ont leur modèle, leurs sons et leurs effets. */
@@ -10113,6 +10177,7 @@ const starTotal = () => progReady ? Object.values(prog.ch).reduce((a, m) => a + 
 const trophyOK = (t, k) => TROPH[t][k] != null && starTotal() >= TROPH[t][k];
 const accOK = (k) => k % ACCS.length === 0 || (progReady && (prog.owned.includes(k % ACCS.length) || trophyOK('a', k % ACCS.length)));
 const vegOK = (k) => !VEG_PRICE[k % VEGS.length] || (progReady && prog.vegs.includes(k % VEGS.length));
+const outfitOK = (k) => !(k | 0) || (progReady && prog.outfits.includes(k | 0));
 const wpnOK = (k) => !(k | 0) || (progReady && (prog.weapons.includes(k | 0) || trophyOK('w', k | 0)));
 const wallet = () => Math.max(0, flyTotal() + (progReady ? prog.bonus | 0 : 0) - (progReady ? prog.spent : 0));
 
@@ -10289,6 +10354,61 @@ function wpnFx(p, c, w, k, spin) {
   if (w === 5) for (const o of [0, Math.PI]) { const a = k * 12.566 + o + p.rot, r = 0.55 + k * 1.1; fxSpark(x + Math.cos(a) * r, y + 0.2 + k * 1.6, z + Math.sin(a) * r, -Math.sin(a) * 1.6, 0.5, Math.cos(a) * 1.6, fxPick([0xffe45c, 0xffffff, 0xffa8dc]), 0.34, 0.5, 1, 0, 2); }
 }
 
+/** Tenues secrètes : une par monde, cachées dans un recoin d'un niveau (1-2, 2-1, 3-3, 4-2, 5-2). Jamais citées dans la boutique ni sur la carte ; la ligne « Tenue » du menu n'apparaît qu'à la première trouvée. */
+const OUTFITS = [{ name: 'Aucune', short: 'Aucune' }, { name: 'Ailes de papillon', short: 'Papillon' }, { name: 'Ciré de pêcheur', short: 'Pêcheur' }, { name: 'Tablier de forgeron', short: 'Forgeron' }, { name: 'Combinaison de cosmonaute', short: 'Cosmonaute' }, { name: 'Manteau des cimes', short: 'Grand froid' }];
+/** Construit la tenue k d'après le profil du légume (radAt = rayon du corps à une hauteur) : épouse chaque légume, sur le corps (jamais la tête), les bras et les pieds. */
+function makeOutfit(k, v, c) {
+  const { rig, arms, feet, radAt, H, es, mat } = c, F = { k, wings: [], petals: null, ember: null, glow: null, open: 0.55 };
+  const yTop = Math.min(H - 0.08, v.eye - 0.31 * es), yBot = 0.15, ym = (yTop + yBot) / 2, rT = radAt(yTop), rM = radAt(ym), rB = radAt(yBot + 0.05);
+  const G = new THREE.Group(); rig.add(G);
+  const shell = (y0, y1, off, color, phi, par = G) => { const pts = []; for (let i = 0; i <= 8; i++) { const y = lerp(y0, y1, i / 8); pts.push(new THREE.Vector2(radAt(y) + off, y)); } return M(new THREE.LatheGeometry(pts, 22, phi ? phi[0] : 0, phi ? phi[1] : Math.PI * 2), color, 0, 0, 0, par, 0); };
+  const ringT = (y, off, tube, color, par = G) => M(new THREE.TorusGeometry(radAt(y) + off, tube, 6, 24), color, 0, y, 0, par, 0).rotation.x = Math.PI / 2;
+  const onArms = (build) => arms.forEach((pv, i) => { const g = new THREE.Group(); pv.add(g); build(g, pv.userData.s, i); fuse(g, mat, () => true, [1.06, 0.82]); });
+  const sleeve = (col, cuff) => onArms((g) => { M(cyl(0.095, 0.108, 0.2, 10), col, 0, -0.15, 0, g, 0); M(new THREE.TorusGeometry(0.1, 0.034, 6, 12), cuff, 0, -0.26, 0, g, 0).rotation.x = Math.PI / 2; });
+  const mitt = (col, cuff, big, thumb) => onArms((g, s) => { M(sphere(big, 10, 8), col, 0, -0.37, 0.01, g, 0); if (thumb) M(sphere(0.06, 8, 6), col, s * 0.08, -0.34, 0.1, g, 0); M(new THREE.TorusGeometry(0.105, 0.04, 6, 12), cuff, 0, -0.27, 0, g, 0).rotation.x = Math.PI / 2; });
+  const boots = (col, rim, tall = 1) => feet.forEach((f) => { const g = new THREE.Group(); g.scale.set(1, 1 / 0.64, 1 / 1.32); f.add(g);
+    M(sphere(0.19, 10, 8), col, 0, 0.02, 0.02, g, 0).scale.set(1, 0.72, 1.28); M(cyl(0.125, 0.14, 0.2 * tall, 10), col, 0, 0.14, -0.06, g, 0); M(new THREE.TorusGeometry(0.13, 0.03, 6, 12), rim, 0, 0.14 + 0.1 * tall, -0.06, g, 0).rotation.x = Math.PI / 2; fuse(g, mat, () => true, [1.06, 0.8]); });
+  if (k === 1) {   // monde 1 : ailes de papillon + petite cape pétale
+    const sc = clamp(H / 1.35, 0.78, 1.3), wy = v.arm + 0.12, wz = -radAt(wy) * 0.9;
+    for (const s of [-1, 1]) {
+      const P = new THREE.Group(); P.position.set(s * 0.05, wy, wz); P.userData.s = s; rig.add(P); const W = new THREE.Group(); W.scale.setScalar(sc); P.add(W);
+      const part = (r, sx, sy, x, y, col, rz) => { const m = M(sphere(r, 12, 8), col, s * x, y, 0, W, 0); m.scale.set(sx, sy, 0.07); m.rotation.z = s * rz; return m; };
+      part(0.56, 1, 0.8, 0.4, 0.2, 0x7a3a8a, 0.38).position.z = -0.012; part(0.5, 1, 0.8, 0.4, 0.2, 0xffb23c, 0.38).position.z = 0.012;
+      part(0.37, 1, 0.8, 0.3, -0.22, 0x7a3a8a, -0.45).position.z = -0.012; part(0.32, 1, 0.8, 0.3, -0.22, 0xff8fc0, -0.45).position.z = 0.012;
+      part(0.12, 1, 1, 0.52, 0.32, 0xfff6c8, 0).position.z = 0.03; part(0.08, 1, 1, 0.3, 0.08, 0xfff6c8, 0).position.z = 0.03; part(0.09, 1, 1, 0.36, -0.28, 0xffe45c, 0).position.z = 0.03;
+      fuse(W, mat, () => true, [1.08, 0.85]); F.wings.push(P);
+    }
+    const pg = new THREE.Group(); pg.position.y = yTop + 0.02; G.add(pg); F.petals = pg;
+    M(new THREE.TorusGeometry(radAt(yTop) + 0.05, 0.05, 6, 24), 0xffffff, 0, 0, 0, pg, 0).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, back = Math.max(0, -Math.sin(a)), R = radAt(yTop) + 0.06; const m = M(sphere(0.16, 8, 6), i % 2 ? 0xff8fc0 : 0xffc0dc, Math.cos(a) * R, -0.1 - back * 0.07, Math.sin(a) * R, pg, 0); m.scale.set(0.85, 1.5 + back * 1.1, 0.34); m.rotation.y = Math.PI / 2 - a; m.rotation.x = 0; }
+    fuse(pg, mat, () => true, [1.08, 0.8]); pg.userData.fused = true;
+  } else if (k === 2) {   // monde 2 : ciré jaune de pêcheur + bottes
+    shell(yBot, yTop, 0.04, 0xffcf2e); ringT(yBot, 0.045, 0.05, 0xe3a300); ringT(yTop, 0.05, 0.06, 0xf0b400);
+    M(sphere(0.19, 10, 8), 0xffc21a, 0, yTop - 0.03, -(rT + 0.1), G, 0).scale.set(1, 0.7, 0.8);
+    for (let i = 0; i < 3; i++) M(sphere(0.034, 6, 5), 0x6a4a1c, 0, lerp(yTop - 0.05, yBot + 0.08, (i + 0.5) / 3), radAt(lerp(yTop, yBot, (i + 0.5) / 3)) + 0.05, G, 0);
+    M(new THREE.BoxGeometry(0.2, 0.11, 0.04), 0xe3a300, rM * 0.4, ym - 0.05, rM * 0.9 + 0.02, G, 0).rotation.y = 0.4;
+    sleeve(0xffcf2e, 0xe3a300); boots(0x2f8f9a, 0xffcf2e); fuse(G, mat, () => true, [1.06, 0.82]);
+  } else if (k === 3) {   // monde 3 : tablier de forgeron + gants + braise
+    shell(yBot + 0.02, yTop + 0.04, 0.045, 0x8a5a3c, [-1.2, 2.4]); ringT(ym - 0.04, 0.05, 0.03, 0x5a3a24);
+    M(new THREE.BoxGeometry(0.24, 0.12, 0.05), 0x6f4528, 0, yBot + 0.2, radAt(yBot + 0.2) + 0.075, G, 0);
+    mitt(0x4a3a34, 0xff8a3c, 0.14, true); fuse(G, mat, () => true, [1.06, 0.82]);
+    const em = new THREE.Mesh(sphere(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); em.position.set(0, yBot + 0.2, radAt(yBot + 0.2) + 0.13); rig.add(em); F.ember = em;
+    const gl = glow(0xff7a1a, 0.55, 0.7); gl.position.copy(em.position); rig.add(gl); F.glow = gl;
+  } else if (k === 4) {   // monde 4 : combinaison de cosmonaute (sans casque)
+    shell(yBot, yTop, 0.04, 0xf2f5fb); ringT(yTop, 0.05, 0.065, 0xaab6c8); ringT(yBot + 0.07, 0.05, 0.04, 0xff7a2a); ringT(yBot, 0.045, 0.045, 0xaab6c8);
+    M(new THREE.BoxGeometry(0.22, 0.14, 0.05), 0x3a4a6a, 0, ym + 0.02, radAt(ym + 0.02) + 0.06, G, 0);
+    [0xff5a5a, 0xffe45c, 0x6fe08a].forEach((col, i) => M(sphere(0.026, 6, 5), col, (i - 1) * 0.06, ym + 0.02, radAt(ym) + 0.092, G, 0));
+    M(new THREE.BoxGeometry(0.34, 0.4, 0.16), 0xcfd6e2, 0, ym + 0.02, -(radAt(ym) + 0.13), G, 0); for (const s of [-1, 1]) M(cyl(0.05, 0.05, 0.3, 8), 0xff7a2a, s * 0.1, ym + 0.02, -(radAt(ym) + 0.25), G, 0);
+    sleeve(0xf2f5fb, 0x4f7bd9); mitt(0xf2f5fb, 0x4f7bd9, 0.125, false); boots(0xb8c2d4, 0xff7a2a); fuse(G, mat, () => true, [1.06, 0.82]);
+  } else if (k === 5) {   // monde 5 : gros manteau fourré + moufles
+    const col = 0x3f86d4; shell(yBot - 0.02, yTop + 0.02, 0.085, col);
+    for (const [y, n, r, off] of [[yBot, 14, 0.1, 0.1], [yTop + 0.03, 12, 0.095, 0.1]]) for (let i = 0; i < n; i++) { const a = i / n * 6.283; M(sphere(r, 8, 6), i % 2 ? 0xffffff : 0xe8f2ff, Math.cos(a) * (radAt(y) + off), y, Math.sin(a) * (radAt(y) + off), G, 0); }
+    for (let i = 0; i < 4; i++) { const y = lerp(yTop - 0.04, yBot + 0.1, i / 3); M(sphere(0.04, 6, 5), 0xffe45c, 0, y, radAt(y) + 0.125, G, 0); }
+    M(new THREE.TorusGeometry(radAt(ym) + 0.09, 0.03, 6, 24), 0x24508a, 0, ym - 0.02, 0, G, 0).rotation.x = Math.PI / 2;
+    sleeve(col, 0xffffff); mitt(col, 0xffffff, 0.16, true); boots(0xf2f6ff, 0x3f86d4, 0.8); fuse(G, mat, () => true, [1.06, 0.8]);
+  }
+  return F;
+}
 function makeChar(slot, cfg) {
   plain = true;
   const v = VEGS[cfg.prev || vegOK(cfg.veg) ? cfg.veg % VEGS.length : slot ? 0 : 1], team = SLOT[slot];
@@ -10364,6 +10484,8 @@ function makeChar(slot, cfg) {
   fuse(A, mat, () => true, [1.08, 0.82]); A.userData.p0 = A.position.clone(); A.userData.r0 = A.rotation.clone();
   if (acc === 13) { const R = Math.max(radAt(v.eye) * 1.3 + 0.1, 0.42); M(sphere(R, 20, 14), basic(0x9be8ff, { transparent: true, opacity: 0.2, depthWrite: false }), 0, v.eye + 0.08 * es, 0, A, 0, false).renderOrder = 4; }
   if (acc === 15) { const orb = new THREE.Group(); for (let k = 0; k < 6; k++) { const a = k * 1.047; const f = M(sphere(0.055, 8, 6), basic(0xfff27a), Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34, orb, 0, false); f.userData.ph = k; M(sphere(0.1, 8, 6), basic(0xfff6a0, { transparent: true, opacity: 0.28, depthWrite: false }), Math.cos(a) * 0.34, 0, Math.sin(a) * 0.34, orb, 0, false); } A.add(orb); A.userData.orb = orb; }
+  // tenue secrète (trouvée dans un niveau) : sur le corps, les bras et les pieds
+  const ofk = cfg.prev && !progReady ? 0 : outfitOK(cfg.outfit) ? (cfg.outfit | 0) % OUTFITS.length : 0, fit = ofk ? makeOutfit(ofk, v, { rig, arms, feet, radAt, H, es, mat }) : null;
   // arme jouet, tenue dans la main droite
   const wpn = cfg.prev || wpnOK(cfg.wpn) ? (cfg.wpn | 0) % WPNS.length : 0, wp = wpn ? makeWpn(wpn, team, arms[0]) : null;
   // parachute-feuille pour planer
@@ -10379,7 +10501,7 @@ function makeChar(slot, cfg) {
   plain = false;
   const an = { wasG: true, vy: 0, aj: 1, hp: 3, spinT: 0, hurtT: 0, lean: 0, bank: 0, dk: 0, tx: 0, tz: 0, tvx: 0, tvz: 0, pv: new THREE.Vector3(), paraS: 0.01, paraV: 0, look: 0, lookP: 0, sac: [0, 0], sacT: 1, gest: 0, gestT: 4 + slot * 2.5, idle: 0, fs: [0, 0], ahead: new THREE.Vector3(), air: 0,
     mood: { brow: 0, browY: 0, open: 0, smile: 1, squint: 1 }, trail: 0 };
-  return { root, rig, body, face, eyes, pupils, brows, mouth, smile, openG, feet, arms, top, leaves, A, para, sw, bub, blob, color: v.main, team, es, H, an, wpn, W: wp?.W, wsw: wp?.sw, wrest: wp?.rest };
+  return { fit, root, rig, body, face, eyes, pupils, brows, mouth, smile, openG, feet, arms, top, leaves, A, para, sw, bub, blob, color: v.main, team, es, H, an, wpn, W: wp?.W, wsw: wp?.sw, wrest: wp?.rest };
 }
 
 world = new THREE.Group();   // parent provisoire le temps de créer les personnages
@@ -10446,7 +10568,8 @@ function inputCalc(i) {
 /* --- curseur de manette pour le menu, la carte, les paramètres et l'écran de victoire --- */
 let uiFocus = null; const uiRep = [0, 0], uiDir = [null, null];
 function uiLayer() { return settingsOpen ? $('settings') : $('shop').style.display === 'flex' ? $('shop') : $('map').style.display === 'flex' ? $('map') : $('win').style.display === 'flex' ? $('win') : state === 'menu' ? $('menu') : null; }
-function uiSet(e) { if (uiFocus !== e) uiFocus?.classList.remove('padfocus'); uiFocus = e; if (e) { e.classList.add('padfocus'); e.scrollIntoView({ block: 'nearest' }); if (e.closest('#shop')) shopPreview(e.dataset.buy || ''); } }
+function uiSet(e) { if (uiFocus !== e) uiFocus?.classList.remove('padfocus'); uiFocus = e; if (e) { e.classList.add('padfocus'); { const box = e.closest('#shop .card'), it = e.closest('.sitem') || e;   // boutique : on montre tout l'article (vignette comprise), et le haut du panneau pour la première rangée
+    if (box) { const r = it.getBoundingClientRect(), rb = box.getBoundingClientRect(), first = box.querySelector('.sitem'); if (first && Math.abs(it.getBoundingClientRect().top - first.getBoundingClientRect().top) < 8) box.scrollTop = 0; else if (r.top < rb.top + 6) box.scrollTop += r.top - rb.top - 10; else if (r.bottom > rb.bottom - 6) box.scrollTop += r.bottom - rb.bottom + 10; } else e.scrollIntoView({ block: 'nearest' }); } if (e.closest('#shop')) shopPreview(e.dataset.buy || ''); } }
 function uiItems() { const layer = uiLayer(); return layer ? [...layer.querySelectorAll('button, input, select')].filter(e => !e.disabled && e.offsetParent !== null) : []; }
 function uiCurrent(items) {
   if (uiFocus && items.includes(uiFocus)) { if (uiFocus.classList.contains('padfocus')) return true; uiSet(uiFocus); return false; }
@@ -10493,7 +10616,8 @@ for (const i of [0, 1]) {
   $('cust' + i).innerHTML = `<h3>${NAMES[i]} <small>· joueur ${i + 1}</small></h3>
     <div class="lbl">Légume</div><div class="row"><button class="ar" data-k="veg" data-i="${i}" data-d="-1">◀</button><span id="veg${i}"></span><button class="ar" data-k="veg" data-i="${i}" data-d="1">▶</button></div>
     <div class="lbl">Accessoire</div><div class="row"><button class="ar" data-k="acc" data-i="${i}" data-d="-1">◀</button><span id="acc${i}"></span><button class="ar" data-k="acc" data-i="${i}" data-d="1">▶</button></div>
-    <div class="lbl">Arme</div><div class="row"><button class="ar" data-k="wpn" data-i="${i}" data-d="-1">◀</button><span id="wpn${i}"></span><button class="ar" data-k="wpn" data-i="${i}" data-d="1">▶</button></div>`;
+    <div class="lbl">Arme</div><div class="row"><button class="ar" data-k="wpn" data-i="${i}" data-d="-1">◀</button><span id="wpn${i}"></span><button class="ar" data-k="wpn" data-i="${i}" data-d="1">▶</button></div>
+    <div class="lbl" id="olbl${i}" style="display:none">Tenue</div><div class="row" id="orow${i}" style="display:none"><button class="ar" data-k="out" data-i="${i}" data-d="-1">◀</button><span id="out${i}"></span><button class="ar" data-k="out" data-i="${i}" data-d="1">▶</button></div>`;
   $('set' + i).innerHTML = `<b>${NAMES[i]} · joueur ${i + 1}</b>
     <label><span style="flex:1 1 100%">Sensibilité caméra <b style="display:inline;color:var(--vi2)" id="sensV${i}"></b></span><input type="range" id="sens${i}" min="0.3" max="2.5" step="0.1" style="width:100%"></label>
     <label style="justify-content:space-between"><span>Inverser l'axe horizontal (X)</span><input type="checkbox" id="invX${i}"></label>
@@ -10518,7 +10642,7 @@ const WDECO = [
   '<svg class="deco" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice"><path d="M250 16a20 20 0 1 0 16 36a16 16 0 1 1 -16-36z" fill="#fff6c8"/><g fill="#fff"><circle cx="150" cy="30" r="2.2"/><circle cx="190" cy="80" r="1.8"/><circle cx="120" cy="90" r="2"/><circle cx="290" cy="90" r="2.4"/><circle cx="210" cy="20" r="1.6"/><path d="M170 50l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M270 100l1.6 5 5 1.6-5 1.6-1.6 5-1.6-5-5-1.6 5-1.6z"/></g></svg>',
   '<svg class="deco" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMid slice"><path d="M120 120L190 40L222 78L250 28L300 96V120z" fill="#9fd0f0"/><path d="M190 40l-16 18 12-4 8 8 8-10 8 6zM250 28l-14 20 10-4 8 8 8-8 10 8z" fill="#fff"/><g fill="#fff"><circle cx="140" cy="30" r="2.4"/><circle cx="110" cy="62" r="1.8"/><circle cx="168" cy="18" r="1.6"/><circle cx="284" cy="30" r="2"/></g></svg>',
 ];
-const prog = { done: {}, best: {}, tot: {}, all: false, spent: 0, owned: [], vegs: [], weapons: [], ch: {}, bonus: 0 };   // ch[niveau] : défis réussis (1 lucioles, 2 sans retour, 4 chrono) ; bonus : lucioles de boutique gagnées par les défis
+const prog = { done: {}, best: {}, tot: {}, all: false, spent: 0, owned: [], vegs: [], weapons: [], outfits: [], ch: {}, bonus: 0 };   // ch[niveau] : défis réussis (1 lucioles, 2 sans retour, 4 chrono) ; bonus : lucioles de boutique gagnées par les défis
 try {
   const raw = localStorage.getItem('pimlou-save-v1');
   if (raw) { const o = JSON.parse(raw); for (const k in prog) if (k in o) prog[k] = o[k]; }
@@ -10526,11 +10650,11 @@ try {
 } catch (e) {}
 const saveProg = () => { try { localStorage.setItem('pimlou-save-v1', JSON.stringify(prog)); } catch (e) {} };
 if (!localStorage.getItem('pimlou-save-v1')) saveProg();
-progReady = true; for (const i of [0, 1]) { const c = opts.chars[i]; if (!vegOK(c.veg)) c.veg = i ? 0 : 1; if (c.acc && !accOK(c.acc)) c.acc = 0; c.wpn = wpnOK(c.wpn) ? (c.wpn | 0) % WPNS.length : 0; if (c.acc || c.veg > 1 || c.wpn) setChar(i); }
+progReady = true; for (const i of [0, 1]) { const c = opts.chars[i]; if (!vegOK(c.veg)) c.veg = i ? 0 : 1; if (c.acc && !accOK(c.acc)) c.acc = 0; c.wpn = wpnOK(c.wpn) ? (c.wpn | 0) % WPNS.length : 0; c.outfit = outfitOK(c.outfit) ? (c.outfit | 0) % OUTFITS.length : 0; if (c.acc || c.veg > 1 || c.wpn || c.outfit) setChar(i); }
 const unlocked = (i) => prog.all || i === 0 || LEVELS[i].tuto || LEVELS[i - 1].tuto || !!prog.done[LEVELS[i - 1].name];   // le tutoriel (0-0) est facultatif : il ne bloque pas le 1-1
 const lvlTag = (i) => LEVELS[i].tuto ? '0-0' : (LEVELS[i].world + 1) + '-' + LEVELS.slice(0, i + 1).filter(l => l.world === LEVELS[i].world && !l.tuto).length;
 /** Défis : 3 étoiles par niveau (1 = toutes les lucioles, 2 = sans retour en arrière, 4 = chrono). Le tutoriel n'a pas de chrono ; un niveau sans luciole n'a pas le défi des lucioles. */
-const PAR_W = [420, 480, 540, 600, 720];   // chrono cible par défaut selon le monde (secondes)
+const PAR_W = [170, 190, 220, 240, 290];   // chrono cible par défaut selon le monde (secondes)
 const parOf = (i) => LEVELS[i].par ?? PAR_W[LEVELS[i].world] ?? 600;
 const defisFor = (i) => { const l = LEVELS[i], ks = []; if (prog.tot[l.name] !== 0) ks.push('fly'); ks.push('wipe'); if (!l.tuto) ks.push('time'); return ks; };
 const DEFI_BIT = { fly: 1, wipe: 2, time: 4 };
@@ -10573,7 +10697,7 @@ $('optAll').onchange = (e) => { prog.all = e.target.checked; saveProg(); };
 let wipeArm = 0;
 $('bWipe').onclick = () => {
   if (performance.now() - wipeArm > 4000) { wipeArm = performance.now(); $('bWipe').textContent = 'Sûr ? Clique encore'; setTimeout(() => { $('bWipe').textContent = 'Effacer la progression'; }, 4000); return; }
-  prog.done = {}; prog.best = {}; prog.tot = {}; prog.ch = {}; prog.bonus = 0; prog.spent = 0; prog.owned = []; prog.vegs = []; prog.weapons = []; opts.chars.forEach((c, i) => { if (c.acc || c.veg > 1 || c.wpn) { c.acc = 0; c.wpn = 0; if (c.veg > 1) c.veg = i ? 0 : 1; setChar(i); } }); save(); saveProg(); wipeArm = 0; $('bWipe').textContent = 'Progression effacée';
+  prog.done = {}; prog.best = {}; prog.tot = {}; prog.ch = {}; prog.bonus = 0; prog.spent = 0; prog.owned = []; prog.vegs = []; prog.weapons = []; prog.outfits = []; opts.chars.forEach((c, i) => { if (c.acc || c.veg > 1 || c.wpn || c.outfit) { c.acc = 0; c.wpn = 0; c.outfit = 0; if (c.veg > 1) c.veg = i ? 0 : 1; setChar(i); } }); save(); saveProg(); wipeArm = 0; $('bWipe').textContent = 'Progression effacée';
   if (state === 'menu') { opts.level = prog.all ? opts.level : 0; save(); loadLevel(opts.level); refreshMenu(); }
 };
 
@@ -10581,12 +10705,14 @@ function cycle(k, i, d) {
   if (k === 'veg') { let a = opts.chars[i].veg; do a = (a + d + VEGS.length) % VEGS.length; while (!vegOK(a)); opts.chars[i].veg = a; setChar(i); }
   if (k === 'acc') { let a = opts.chars[i].acc; do a = (a + d + ACCS.length) % ACCS.length; while (!accOK(a)); opts.chars[i].acc = a; setChar(i); }
   if (k === 'wpn') { let a = opts.chars[i].wpn | 0; do a = (a + d + WPNS.length) % WPNS.length; while (!wpnOK(a)); opts.chars[i].wpn = a; setChar(i); }
+  if (k === 'out') { let a = opts.chars[i].outfit | 0; do a = (a + d + OUTFITS.length) % OUTFITS.length; while (!outfitOK(a)); opts.chars[i].outfit = a; setChar(i); }
   if (k === 'lvl') { let n = opts.level; for (let j = 0; j < LEVELS.length; j++) { n = (n + d + LEVELS.length) % LEVELS.length; if (unlocked(n)) break; } opts.level = n; loadLevel(opts.level); }
   snd(700, 0.07, 'triangle', 0.05, 1.2); save(); refreshMenu();
 }
 $('menu').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { audioOn(); cycle(b.dataset.k, +b.dataset.i || 0, +b.dataset.d); } });
 function refreshMenu() {
   for (const i of [0, 1]) { $('veg' + i).textContent = VEGS[opts.chars[i].veg].name; $('acc' + i).textContent = ACCS[opts.chars[i].acc % ACCS.length]; $('wpn' + i).textContent = WPNS[(opts.chars[i].wpn | 0) % WPNS.length].split(' ')[0]; }   // nom court : « Bâton », « Épée »…
+  { const has = prog.outfits.length > 0; for (const i of [0, 1]) { $('olbl' + i).style.display = $('orow' + i).style.display = has ? '' : 'none'; $('out' + i).textContent = OUTFITS[(opts.chars[i].outfit | 0) % OUTFITS.length].short; } }
   if ($('flyTot')) $('flyTot').textContent = '✨ ' + wallet() + ' lucioles à dépenser · 🛍️ Boutique : ' + (prog.owned.length + prog.vegs.length + prog.weapons.length) + ' / ' + (ACCS.length - 1 + VEG_PRICE.filter(Boolean).length + WPNS.length - 1) + ' articles';
   const lv = LEVELS[opts.level];
   $('lvlName').textContent = (prog.done[lv.name] ? '✓ ' : '') + (lv.tuto ? 'Tutoriel 0-0' : 'Niveau ' + lvlTag(opts.level)) + ' — ' + lv.name;
@@ -10601,7 +10727,36 @@ function play(m) {
   $('menu').style.display = 'none'; $('hud').style.display = 'block'; $('win').style.display = 'none';
   $('divider').style.display = m === 'duo' ? 'block' : 'none';
   players.forEach(p => { p.prevJump = p.prevDash = p.prevPow = p.prevHit = true; }); refreshTags();
-  showVeil(true); lastHp = ['', '']; prevHpN = [null, null];
+  showVeil(true); showStory(); lastHp = ['', '']; prevHpN = [null, null];
+}
+/** Fil rouge de l'aventure : une ligne au début (petite bulle en haut, quelques secondes) et une ligne à la fin (écran de victoire). */
+const STORY = [
+  ["Une étoile filante est tombée dans le potager ! Avant de la suivre, on s'entraîne.", "La lueur de l'étoile filante vous attend au bout des Îles Suspendues."],
+  ["Une Graine d'étoile est coincée dans une grande fleur. Libérez-la !", "La graine murmure : plantez-moi au Sommet des Aurores, et la Grogne grise s'en ira."],
+  ["Ramenez la Graine d'étoile à la maison-citrouille avant la nuit.", "Au chaud, la graine reprend des forces. Pour fleurir, il lui faut un pétale de chaque monde."],
+  ["La Grogne a arrêté les moulins du ciel. Remettez-les en route !", "Le vent revient, et il souffle vers le château du Roi Nuage."],
+  ["Le Roi Nuage Grognon garde le pont vers la vallée. Rendez-lui le sourire !", "Premier pétale ! La graine brille plus fort. Cap sur la Vallée des Rivières."],
+  ["La Grogne a troublé les eaux de la vallée. Suivez le courant.", "Au Grand Chêne, on parle d'une fête chez les castors..."],
+  ["Les castors sont tout ronchons : leur fête est annulée !", "La fête bat son plein. On vous parle d'un jardin qui ne reflète plus rien."],
+  ["Les miroirs sont ternis par la Grogne. Rendez-leur la lumière.", "Dans les reflets, on voit le Grand Barrage : il fuit de partout !"],
+  ["Aidez le Castor Maître à sauver son barrage.", "Deuxième pétale ! Au loin, un volcan ronfle si fort que la vallée tremble."],
+  ["Le volcan ronfle de mauvaise humeur. Grimpez jusqu'à sa cheminée.", "Du sommet, on aperçoit trois braises éteintes."],
+  ["Rallumez les trois braises pour ouvrir le chemin.", "Le chemin descend vers les forges, où plus personne ne martèle."],
+  ["Les forgerons ont posé leurs marteaux. Rendez-leur le sourire.", "Les forgerons vous montrent le chemin du cœur du volcan."],
+  ["Le Grand Ronchon de Magma ronfle tout au fond. Bercez-le !", "Troisième pétale ! La fumée s'est dissipée : la route des étoiles est libre."],
+  ["Au Port des Comètes, le phare est éteint. Rallumez-le pour prendre le large.", "Le phare éclaire un observatoire perché entre deux lunes."],
+  ["Alignez la grande lunette pour trouver la route des comètes.", "Dans la lunette : un récif de nébuleuses, et une comète qui boude."],
+  ["Traversez le Récif des Nébuleuses sans vous perdre.", "Le récif mène au phare où se cache la Comète Grognon."],
+  ["La Comète Grognon a volé la lumière du phare. Calmez-la !", "Quatrième pétale ! La comète vous dépose au pied des Cimes de Givre."],
+  ["Ici, la Grogne a tout gelé. Traversez le lac qui glisse.", "Sous la glace, des grottes scintillent : la graine les sent."],
+  ["Réveillez le cœur de cristal des grottes.", "Le cœur chante, et sa mélodie vous montre la crête."],
+  ["Grimpez la crête malgré les bourrasques et faites sonner la cloche.", "La cloche résonne. Tout en haut, la Grogne vous attend."],
+  ["Le Grand Ronchon des Neiges souffle toute la Grogne du monde. Faites-le rire !", "Cinquième pétale : la Graine d'étoile fleurit au sommet, et le monde entier sourit. Merci, Pim et Lou !"],
+];
+let storyT = 0;
+function showStory() {
+  const el = $('story'), st = STORY[opts.level]; clearTimeout(storyT); el.className = ''; el.textContent = st ? st[0] : '';
+  if (st) storyT = setTimeout(() => { el.className = 'on'; storyT = setTimeout(() => { el.className = ''; }, 6000); }, 1500);
 }
 /** Voile coloré (nom du monde et du niveau) au lancement d'un niveau ; version courte et sans texte au retour au menu. */
 let veilFirst = true, veilT = 0;
@@ -10977,7 +11132,7 @@ function updatePlayer(p, inp, dt) {
     if (d < 1.7 || p.pull.t <= 0) { p.pull = null; p.vel.set(0, 5, 0); p.airJumps = 1; p.airDash = true; puff(p.pos.x, p.pos.y + 0.6, p.pos.z, [COL.leaf2, 0xffffff, COL.pink], 18, 4, 3, 0.6, 1.2); ring(p.pos.x, p.pos.y + 0.3, p.pos.z, 0xb6ff9a, 3.5, 0.5); }
     else { const s = Math.min(26 * dt, d); p.pos.x += dx / d * s; p.pos.y += dy / d * s; p.pos.z += dzz / d * s; p.vel.set(0, 0, 0); p.grounded = false; p.ground = null; p.face = Math.atan2(dx, dzz); p.gliding = false; if (Math.random() < 0.8) puff(p.pos.x, p.pos.y + 0.6, p.pos.z, [COL.leaf2, 0xb6ff9a, COL.pink, 0xffffff], 1, 1.5, 0.8, 0.5, 1.1); return; }
   }
-  if (p.ground) { p.pos.x += p.ground.dx; p.pos.y += p.ground.dy; p.pos.z += p.ground.dz; }
+  if (p.ground) { const g = p.ground; if (Math.abs(g.dx) + Math.abs(g.dy) + Math.abs(g.dz) < 4) { p.pos.x += g.dx; p.pos.y += g.dy; p.pos.z += g.dz; } }   // un sol qui apparaît ou disparaît (±999) n'est pas un sol qui bouge : on n'emporte pas le héros
   usePower(p, inp, powP, dt);
   // tourbillon : une pirouette qui tape tout autour
   p.atkCd -= dt; p.inv -= dt;
@@ -11191,6 +11346,10 @@ function updateChar(p, dt) {
   const jig = 0.06 + Math.min(0.25, (Math.abs(an.tvx) + Math.abs(an.tvz)) * 0.05) + (run ? 0.05 : 0);
   c.leaves.forEach((m, i) => { const r0 = m.userData.r0; if (!r0) return; const ph = m.userData.ph; m.rotation.set(r0.x + Math.sin(time * 5.5 + ph) * jig * 0.5, r0.y, r0.z + Math.cos(time * 4.7 + ph) * jig * 0.5); });
   if (c.A.userData.orb) { const o = c.A.userData.orb; o.rotation.y = time * 2.4; o.children.forEach((m, k) => { m.position.y = Math.sin(time * 3 + k * 1.1) * 0.05; }); }
+  if (c.fit) { const f = c.fit;
+    if (f.wings.length) { const fl = p.gliding ? 0.05 : air ? Math.sin(time * 9 + p.id) * 0.28 : run ? Math.sin(time * 5.5 + p.id) * 0.2 : Math.sin(time * 2.1 + p.id * 1.7) * 0.2; f.open += ((p.gliding ? 0.15 : 0.5) - f.open) * ek(6); f.wings.forEach(w => { w.rotation.y = w.userData.s * (f.open + fl); w.rotation.z = w.userData.s * 0.08 * Math.sin(time * 2.1 + p.id * 1.7); }); }
+    if (f.petals) { f.petals.rotation.x = an.tx * 0.7; f.petals.rotation.z = an.tz * 0.7; }
+    if (f.ember) { const q = 1 + Math.sin(time * 5 + p.id) * 0.18; f.ember.scale.setScalar(q); f.glow.material.opacity = 0.55 + Math.sin(time * 5 + p.id) * 0.2; if (playing && Math.random() < dt * 1.5) { f.ember.getWorldPosition(_cv); fxSpark(_cv.x, _cv.y, _cv.z, (Math.random() - 0.5) * 0.5, 0.9, (Math.random() - 0.5) * 0.5, 0xffa040, 0.2, 0.8, 0, 0, 1); } } }
   if (c.A.userData.r0) { const r0 = c.A.userData.r0, p0 = c.A.userData.p0; c.A.rotation.set(r0.x + an.tx * 0.45, r0.y, r0.z + an.tz * 0.45); c.A.position.y = p0.y + clamp(-p.sq * 0.12, -0.05, 0.06); }
   // ── parachute-feuille : s'ouvre en rebondissant ──
   an.paraV += (-160 * (an.paraS - (p.gliding ? 1 : 0.01)) - 13 * an.paraV) * dt; an.paraS = Math.max(0.01, an.paraS + an.paraV * dt);
@@ -11243,7 +11402,7 @@ function updateWorld(dt) {
   goalFx(dt);
   if (L.done) {
     L.winT += dt; winShow(dt);
-    if (L.winT > 5.2 && !L.winShown) { L.winShown = true; $('winTxt').textContent = L.winText + ' Lucioles : ' + L.collected + ' / ' + L.fireflies.length + '.' + recordWin(); $('bNext').style.display = curLevel < LEVELS.length - 1 ? '' : 'none'; $('win').style.display = 'flex'; }
+    if (L.winT > 5.2 && !L.winShown) { L.winShown = true; $('winTxt').textContent = L.winText + ' Lucioles : ' + L.collected + ' / ' + L.fireflies.length + '.' + recordWin(); $('winStory').textContent = (STORY[curLevel] || ['', ''])[1]; $('bNext').style.display = curLevel < LEVELS.length - 1 ? '' : 'none'; $('win').style.display = 'flex'; }
   }
 }
 
@@ -11294,7 +11453,7 @@ function winShow(dt) {
   // pluie de confettis autour des héros
   if (Math.random() < dt * 22) { const p = players[Math.random() * 2 | 0]; fxConfetti(p.pos.x + (Math.random() - 0.5) * 6, p.pos.y + 5.5 + Math.random() * 2, p.pos.z + (Math.random() - 0.5) * 6, 3, 1.5); }
 }
-let lastHint = '', lastCount = '', lastHp = ['', ''], hintOn = null, prevHpN = [null, null];
+let lastHint = '', lastCount = '', lastChrono = null, lastHp = ['', ''], hintOn = null, prevHpN = [null, null];
 function updateHud() {
   const zmin = Math.min(players[0].pos.z, players[1].pos.z), held = players.some((p, i) => inputFor(i).hint); L.tipT -= 1 / 60;
   let h = L.hintFn ? L.hintFn() : (L.hints.find(([z]) => zmin > z) || L.hints[L.hints.length - 1])[1];
@@ -11305,6 +11464,7 @@ function updateHud() {
   if (L.done) h = 'Bravo à vous deux ! ✨';
   const show = held || L.tipT > 0 || gOpen || (L.done && !L.winShown); if (show !== hintOn) { hintOn = show; $('hint').style.display = show ? 'block' : 'none'; }
   if (h !== lastHint) { lastHint = h; const t = noEmoji(h); $('hint').textContent = t; $('hint').classList.toggle('long', t.length > 150); }
+  { const tt = L.playT || 0, lv = LEVELS[curLevel], ch = lv && !lv.tuto ? fmtT(tt) + ' / ' + fmtT(parOf(curLevel)) : ''; if (ch !== lastChrono) { lastChrono = ch; const el = $('chrono'); el.textContent = ch; el.classList.toggle('over', tt > parOf(curLevel)); } }
   const c = '✨ ' + L.collected + ' / ' + L.fireflies.length; if (c !== lastCount) { const el = $('count'); el.textContent = c; if (lastCount) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } lastCount = c; }
   players.forEach((p, i) => {
     const hp = Math.max(0, Math.min(3, p.hp)), prev = prevHpN[i], t = p.down === 1 ? 'À l\'aide ! ' + Math.max(1, Math.ceil(p.downT)) : p.down === 2 ? 'Retour dans ' + Math.max(1, Math.ceil(p.downT)) : 'h' + hp + (prev !== null && prev !== hp ? (hp < prev ? 'L' : 'G') + prev : '');
