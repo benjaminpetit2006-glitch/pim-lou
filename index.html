@@ -1354,6 +1354,52 @@ async function bnHop(T, i, x, z, d0 = 6, dbl = true) {
   while (!fin) { if (!j && p.grounded && Math.hypot(x - p.pos.x, z - p.pos.z) < d0) { j = true; (async () => { await T.touche('Space', 200); if (dbl) await T.touche('Space', 250); })(); } await T.attendre(30); }
   await T.attendre(120);
 }
+/** Chemin de plates-formes : steps = [[écart bord à bord, angle (rad, 0 = tout droit vers -z, + vers +x), rayon], …] depuis (x, z, r) ; renvoie [[x, z, r], …]. */
+function bnPath(x, z, r, steps) { const out = []; for (const [gap, ang, rr] of steps) { const d = gap * 0.85 + r + rr;   // 0.85 : marge pour un joueur humain (marche n+2 toujours hors de portée : +4,8 m)
+ x += Math.sin(ang) * d; z -= Math.cos(ang) * d; r = rr; out.push([+x.toFixed(2), +z.toFixed(2), rr]); } return out; }
+/** Aide des tests : combo complet au clavier (saut, double saut, dash ShiftLeft, plané en maintenant Espace) vers la plate-forme P ({x, z, r}, éventuellement mobile). gap = écart bord à bord à franchir. */
+setTimeout(() => { window.__bnCombo = bnCombo; });   // pour les vérifications
+async function bnCombo(T, i, P, gap = 8, o = {}) {
+  await T.perso(i); const p = T.p[i], key = (c, d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true }));
+  let launched = false, stopped = false, gp = null, t0 = performance.now(), fl = 0;
+  const steer = () => { const dx = (!launched && P.cx !== undefined ? P.cx : P.x) - p.pos.x, dz = P.z - p.pos.z, yw = p.cam3.yaw, f = (-Math.sin(yw) * dx - Math.cos(yw) * dz), r = (Math.cos(yw) * dx - Math.sin(yw) * dz);
+    key('KeyW', f > 0.3); key('KeyS', f < -0.3); key('KeyD', r > 0.3); key('KeyA', r < -0.3); };
+  const W = async (ms) => { if (!stopped) await T.attendre(ms); };
+  const go = async () => { key('Space', 1); await W(o.j1 ?? 130); key('Space', 0); await W(o.j2 ?? 200); if (stopped) return; key('Space', 1); await W(110); key('Space', 0); await W(o.td ?? 240);
+    if (o.dash !== false && !stopped) { key('ShiftLeft', 1); await W(60); key('ShiftLeft', 0); await W(170); } if (o.glide !== false && !stopped) key('Space', 1); };
+  const on = () => p.grounded && Math.hypot(P.x - p.pos.x, P.z - p.pos.z) < P.r + 0.2 && Math.abs(p.pos.y - (P.y ?? p.pos.y)) < 0.6;
+  while (performance.now() - t0 < (o.ms ?? 9000)) {
+    const d = Math.hypot((!launched && P.cx !== undefined ? P.cx : P.x) - p.pos.x, P.z - p.pos.z);
+    if (!launched && o.when && p.grounded && d - P.r < gap + 0.9 && !o.when()) ['KeyW', 'KeyS', 'KeyA', 'KeyD'].forEach(c => key(c, 0)); else steer();
+    if (!launched && (p.grounded || p.coyote > 0.03) && d - P.r < gap + (o.lead ?? 0.4) && d - P.r > 0.5 && (!o.when || o.when())) { launched = true; gp = go(); }
+    if (launched && on()) { fl++; if (fl > 2) break; } else fl = 0;
+    await T.attendre(12); }
+  stopped = true; key('Space', 0); key('ShiftLeft', 0); ['KeyW', 'KeyS', 'KeyA', 'KeyD'].forEach(c => key(c, 0)); if (gp) await gp; key('Space', 0); await T.attendre(60);
+  return on();
+}
+/** Escalier de plates-formes en sections : c = { start: [x, y, z, r], rise, secs: [{ steps: [[écart, angle, rayon], …, halte], shoot: [[k, côté]] }], land(x, y, z, r, o), pad(x, y, z, r, sec, k) -> P, halt(x, y, z, r, sec) }. Chaque marche monte de c.rise : impossible d'en sauter une (double saut 3,9 m max). Renvoie { pads, halts }. */
+function bnClimb(c) {
+  let [x, y, z, r] = c.start; const pads = [], halts = [[x, y, z, r]]; let zone = 10;
+  c.secs.forEach((sec, si) => {
+    const pts = bnPath(x, z, r, sec.steps), ps = [], y0 = y;
+    pts.slice(0, -1).forEach(([px, pz, pr], k) => ps.push(c.pad(px, y0 + c.rise * (k + 1), pz, pr, si, k)));
+    const [hx, hz, hr] = pts[pts.length - 1]; y = y0 + c.rise * pts.length; c.land(hx, y, hz, hr, { cp: true }); halts.push([hx, y, hz, hr]); if (c.halt) c.halt(hx, y, hz, hr, si);
+    (sec.shoot || []).forEach(([k, side]) => { const [px, pz] = pts[k], sy = y0 + c.rise * (k + 1); c.land(px + side * 15, sy, pz, 3, {}); ronchon(px + side * 15, sy, pz, 't', zone++, 0.1); });
+    pads.push(ps); x = hx; z = hz; r = hr;
+  });
+  L.bnCl = { pads, halts, secs: c.secs };   // pour les vérifications
+  return { pads, halts };
+}
+/** Solution commune des bonus : section 1 jouée au clavier (combos), puis haltes et arrivée par téléportation. */
+function bnSolution(cl, c, goal, first = 0) {
+  const hs = cl.halts, tpAll = (T, h, dy = 0.1, dz = 0) => { T.calmer(); T.tp(0, h[0] - 1, h[1] + dy, h[2] + dz); T.tp(1, h[0] + 1, h[1] + dy, h[2] + dz); };
+  return [
+    { nom: 'Section 1 au clavier : saut, double saut, dash et plané', jouer: async (T) => { const st = c.secs[0].steps; for (let k = 0; k < cl.pads[0].length; k++) await bnCombo(T, 0, cl.pads[0][k], st[k][0]); const h = hs[1]; await bnCombo(T, 0, { x: h[0], y: h[1], z: h[2], r: h[3] }, st[st.length - 1][0]); },
+      ok: () => players[0].pos.y > hs[1][1] - 0.5 && players[0].grounded },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { for (let i = 1; i < hs.length; i++) { tpAll(T, hs[i]); await T.attendre(350); } T.calmer(); }, ok: () => players.every(p => p.pos.y > hs[hs.length - 1][1] - 1) },
+    { nom: 'Arrivée', jouer: async (T) => { tpAll(T, goal, 0.1, 1); await T.attendre(900); }, ok: () => L.done },
+  ];
+}
 let foundT = 0;
 function showFound(txt) { const b = $('trouve'); b.textContent = txt; b.classList.add('on'); clearTimeout(foundT); foundT = setTimeout(() => b.classList.remove('on'), 5000); }
 function makeStar(parent, x, y, z) {
@@ -2965,7 +3011,7 @@ function ronchon(x, y, z, kind = 'p', zone = 0, R = 5) {
   if (K.shoot) { snout = new THREE.Group(); snout.position.set(0, 0.5, 0.68); rig.add(snout); M(cyl(0.2, 0.27, 0.36, 12).rotateX(Math.PI / 2), dim(K.col, 0.4), 0, 0, 0, snout, 0); M(new THREE.TorusGeometry(0.2, 0.05, 6, 14), dim(K.col, 0.55), 0, 0, 0.18, snout, 0, false); M(new THREE.CircleGeometry(0.17, 12), 0x2b1b3d, 0, 0, 0.181, snout, 0, false); fuse(snout, fm); mouth.visible = false; }
   const flower = new THREE.Group(); flower.position.set(0, 1.36, 0); rig.add(flower); flower.visible = false;
   for (let k = 0; k < 6; k++) M(sphere(0.2, 8, 6), k % 2 ? 0xffffff : 0xffc2e0, Math.cos(k * 1.047) * 0.26, 0.1, Math.sin(k * 1.047) * 0.26, flower, 0, false).scale.y = 0.35;
-  M(sphere(0.18, 8, 6), COL.gold, 0, 0.16, 0, flower, 0, false); M(cyl(0.035, 0.035, 0.2, 5), COL.leaf, 0, -0.02, 0, flower, 0, false); fuse(flower, fm, () => true, [1.1, 0.85]);
+  M(sphere(0.18, 8, 6), COL.gold, 0, 0.16, 0, flower, 0, false); M(cyl(0.035, 0.035, 0.2, 5), COL.leaf, 0, -0.02, 0, flower, 0, false); fuse(flower, fm, () => true, [1.1, 0.85]); flower.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
   if (kind === 'roi') { const cr = new THREE.Group(); cr.position.y = 1.32; rig.add(cr); M(cyl(0.3, 0.27, 0.16, 14), COL.gold, 0, 0.08, 0, cr, 0); for (let k = 0; k < 5; k++) { M(new THREE.ConeGeometry(0.07, 0.2, 6), COL.gold, Math.cos(k * 1.257) * 0.24, 0.24, Math.sin(k * 1.257) * 0.24, cr, 0); M(sphere(0.04, 6, 4), 0xff6fa0, Math.cos(k * 1.257) * 0.24, 0.36, Math.sin(k * 1.257) * 0.24, cr, 0, false); } fuse(cr, fm, () => true, [1.2, 0.8]); flower.position.y = 1.62; }
   // pastilles au-dessus de la tête : tapes restantes, ou (gros) une pastille par joueur
   const pips = []; const np = K.duo ? 2 : K.hp;
@@ -3025,12 +3071,17 @@ function damage(p) {
 function cpSnap(g) {
   const sp = players.map((p, i) => g ? new THREE.Vector3(g.x + (i ? 1.3 : -1.3), g.top, g.z + g.r * 0.45) : p.spawn.clone());
   return { g, sp, n: L.collected, ff: L.fireflies.map(f => f.taken), lv: L.snap ? L.snap() : null,
-    en: (L.enemies || []).map(e => ({ e, calm: e.calm, hp: e.hp, x: e.x, y: e.y, z: e.z, vis: e.g.visible, gone: e.k34_gone })) };
+    en: (L.enemies || []).map(e => ({ e, calm: e.calm, hp: e.hp, x: e.x, y: e.y, z: e.z, vis: e.g.userData._cull?.culled ? e.g.userData._cull.pv : e.g.visible, gone: e.k34_gone })) };
+}
+function ronAngry(e) {
+  e.calm = false; e.calmT = 0; e.brows.visible = true; e.flower.visible = false; e.mouth.rotation.z = 0; e.mouth.position.y = 0.52;
+  e.mat.color.set(e.K.col); e.mat.emissive.set(0xffffff); e.mat.emissiveIntensity = 0; e.spikes.visible = true; e.spikes.scale.setScalar(1);
+  if (e.shell) e.shell.visible = true; if (e.snout) { e.snout.visible = true; e.mouth.visible = false; }
 }
 function cpRestore(S) {
   for (const s of S.en) { const e = s.e;
-    if (!s.calm && e.calm) { e.calm = false; e.calmT = 0; e.brows.visible = true; e.flower.visible = false; e.mouth.rotation.z = 0; e.mouth.position.y = 0.52; }
-    if (!s.calm) { e.hp = s.hp; e.x = s.x; e.y = s.y; e.z = s.z; e.g.visible = s.vis; e.k34_gone = s.gone; e.stun = 0; e.flash = 0; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false]; } }
+    if (!s.calm && e.calm) ronAngry(e);
+    if (!s.calm) { e.hp = s.hp; e.x = s.x; e.y = s.y; e.z = s.z; { const c = e.g.userData._cull; if (c?.culled) c.pv = s.vis; else e.g.visible = s.vis; } e.k34_gone = s.gone; e.stun = 0; e.flash = 0; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false]; } }
   L.fireflies.forEach((f, i) => { if (!S.ff[i] && f.taken) { f.taken = false; f.g.visible = true; } }); L.collected = S.n;
   if (S.lv != null) L.restore?.(S.lv);
   players.forEach((p, i) => { p.down = 0; p.hp = MH(p); p.inv = 2; p.casting = false; p.cpRef = S.g; p.spawn.copy(S.sp[i]); respawn(p, true); p.cam3.target.copy(p.pos); });
@@ -3146,7 +3197,7 @@ function updateEnemies(dt) {
       if (p.down || (mode !== 'duo' && p.id !== active)) continue;
       const dx = p.pos.x - e.x, dzz = p.pos.z - e.z, d = Math.hypot(dx, dzz);
       if (d > e.r + 0.5 || p.pos.y < e.y - 0.6 || p.pos.y > e.y + e.h) continue;
-      if (p.vel.y < -2 && p.pos.y > e.y + e.h * 0.5) { if (e.K.shell && e.flip <= 0) hurt(e, p, true); else if (e.flash <= 0.12) { e.sq = 1; e.flash = 0.14; snd(260, 0.18, 'sine', 0.06, 1.8); puff(e.x, e.y + e.h, e.z, [0xffffff, e.K.col], 6, 2.5, 2, 0.35, 1); }   // rebond pour rire : plus de dégâts (seule la carapace se retourne, pour pouvoir ensuite le calmer)
+      if (p.vel.y < -2 && p.pos.y > e.y + e.h * 0.5) { if (SOFT(p) || (e.K.shell && e.flip <= 0)) hurt(e, p, true); else if (e.flash <= 0.12) { e.sq = 1; e.flash = 0.14; snd(260, 0.18, 'sine', 0.06, 1.8); puff(e.x, e.y + e.h, e.z, [0xffffff, e.K.col], 6, 2.5, 2, 0.35, 1); }   // rebond pour rire : plus de dégâts (seule la carapace se retourne, pour pouvoir ensuite le calmer)
         p.vel.y = 10.5; p.airJumps = 1; p.airDash = true; p.cutOK = false; p.sqV = 6; }
       else if (p.inv <= 0 && p.atkT <= 0 && !(e.K.duo && e.daze > 0) && e.flip <= 0 && e.ch !== 3) {
         const k = d > 1e-3 ? 1 / d : 0; p.vel.x = dx * k * 10; p.vel.z = dzz * k * 10; p.vel.y = 7.5; p.grounded = false; p.ground = null; p.dashT = 0; p.knock = 0.3; p.sqV = -5; if (e.ch !== 2) e.stun = 0.5; e.sq = 0.6; damage(p);
@@ -3796,7 +3847,7 @@ function g24_duo(a, b, win = 4.5, tip = '') {
   const mkTex = (l1, l2) => { const cv = document.createElement('canvas'); cv.width = 640; cv.height = 150; const c = cv.getContext('2d'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,250,235,0.94)'; c.strokeStyle = '#e0a830'; c.lineWidth = 6; c.beginPath(); c.roundRect(6, 6, 628, 138, 30); c.fill(); c.stroke(); c.fillStyle = '#7a4a10'; c.font = 'bold 40px sans-serif'; c.fillText(l1, 320, 48); c.font = '34px sans-serif'; c.fillText(l2, 320, 100); return new THREE.CanvasTexture(cv); };
   const texA = mkTex(tip || 'Fil doré : deux Ronchons liés', 'Calmez-les presque en même temps !'), texB = mkTex('Vite, calmez l\'autre !', 'Le fil se tend... compte à rebours');
   const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: texA, transparent: true, depthTest: false })); lab.scale.set(4.2, 0.98, 1); lab.renderOrder = 21; world.add(lab);
-  const wake = (e) => { e.calm = false; e.calmT = 0; e.brows.visible = true; e.flower.visible = false; e.mouth.rotation.z = 0; e.mouth.position.y = 0.52; e.hp = e.K.hp; e.stun = 0; e.flash = 0.3; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false];
+  const wake = (e) => { ronAngry(e); e.hp = e.K.hp; e.stun = 0; e.flash = 0.3; e.kx = e.kz = 0; e.flip = 0; e.daze = 0; if (e.hitBy) e.hitBy = [false, false];
     ring(e.x, e.y + 0.3, e.z, 0xff6a5c, 3.5, 0.6); puff(e.x, e.y + 1, e.z, [0xff6a5c, 0xffffff], 12, 4, 3, 0.6, 1.2); [330, 262, 196].forEach((f, i) => setTimeout(() => snd(f, 0.2, 'sawtooth', 0.04, 0.6), i * 80)); };
   D.wake = wake;
   let wasOne = false;
@@ -5170,6 +5221,7 @@ function buildLevel4c() {
   // ───────── 1 · Chacun son nuage : le nuage orange ne porte que Pim (allumé par Lou), le turquoise que Lou (allumé par Pim)
   const P1 = cloud('pim', -3, 0, -15.5, 2.4, { ax: 1.2, per: 8, ph: 0.5 }), L1 = cloud('lou', 3.5, 0, -25, 2.4, { ax: 1.2, per: 9, ph: 3 });
   disc(0, 0, -39, 8, { cp: true });
+  [P1, L1].forEach(c => c.ts.forEach(q => { q.range = 30; }));   // allumables depuis l'autre rive : personne ne reste bloqué si un seul a traversé
   prop('signpost', -4.5, 0, -33.6, { rot: -0.3 }); lantern(5.6, 0, -43.6, 0xffd98a); lantern(-6.4, 0, -36, 0x9fd0ff); gemProp(6.6, 0, -37.6, 0.8, 0x9fd8ff); gemProp(-1.5, 0, -45.6, 0.7, COL.pink);
   disc(-19, 0, -41, 3.5, {}); disc(20, 0, -35, 3, {});
   const R1 = g43_armor(ronchon(-2, 0, -40, 'p', 1, 4.6)); R1.K = { ...R1.K, sp: 2.2 };
@@ -10193,163 +10245,152 @@ function buildLevel14() {
 function buildLevel9a() {
   setSky(0x4a9cf0, 0xbfe3ff, 0xfff1d6, 0xb4c0ee, 0xfff0c8, 2.6, 0xf2f6ff);
   L.powers = ['bulle', 'liane']; L.winPos = [0, 9, -127];
-  const GX = 0, GY = 9, GZ = -127;
-  const cloud = (x, top, z, r, wait) => { const P = bnPad(x, top, z, r, 0xdff0ff, 0xffffff); bnCrumble(P, wait, 2.8); return P; };
+  const GX = 0, GY = 33.6, GZ = 0;   // GZ recalculé plus bas
+  const cloud = (x, top, z, r, wait) => { const P = bnPad(x, top, z, r, 0xdff0ff, 0xffffff); bnCrumble(P, wait, 2.6); return P; };
+  const mv = (x, top, z, r, ax, per, ph) => { const P = bnPad(x, top, z, r, 0xdff0ff, 0xffffff); P.cx = x; bnSlide(P, x, top, z, ax, 0, per, ph); return P; };   // nuage voyageur : glisse de côté, ne s'effrite pas
   island(0, 0, 0, 8, { cp: true }); tree(-5, 0, -1, 1, undefined, 'tree_round'); prop('mushroom_cluster', 5.5, 0, 1.5, { s: 0.9, rot: 1.2 });
-  const A = [[3, 0.4, -11.5], [-3, 0.9, -18.5], [3, 1.4, -25.5], [-2.5, 1.9, -32.5]].map(([x, y, z]) => cloud(x, y, z, 2, 1.2));
-  island(0, 2.4, -43, 6, { cp: true }); ronchon(0, 2.4, -43, 'c', 1, 3);
-  const B = [[4, 3.2, -52], [-3, 4, -59], [4, 4.8, -66], [-3, 5.6, -73], [3, 6.4, -80]].map(([x, y, z]) => cloud(x, y, z, 1.7, 1.0));
-  island(0, 7, -91, 6, { cp: true }); ronchon(0, 7, -91, 'm', 2, 3.5); ronchon(-3, 7, -90, 'p', 2, 1.5);
-  const C = [[-3, 7.5, -101], [3, 8, -108], [-2, 8.5, -115]].map(([x, y, z]) => cloud(x, y, z, 1.6, 0.9));
-  island(GX, GY, GZ, 6, { cp: true }); prop('signpost', 3.4, GY, GZ - 2, { rot: -0.3 });
-  backdrop({ rainbow: true, len: 140, far: [[-34, -4, -30, 5], [36, 4, -66, 6], [-38, 10, -104, 5], [34, 14, -140, 6], [16, -6, 26, 4]] });
+  // Section 1 : trois nuages, +2,4 m chacun (impossible d'en sauter un), puis la halte à +9,6 m
+  const A = bnPath(0, 0, 8, [[8.2, 0.2, 1.6], [8.6, -0.3, 1.5], [8.6, 0.3, 1.5], [8.8, -0.1, 5]]);
+  const cA = A.slice(0, 3).map(([x, z, r], k) => cloud(x, 2.4 * (k + 1), z, r, 0.9));
+  const H1 = A[3]; island(H1[0], 9.6, H1[1], 5, { cp: true }); ronchon(H1[0], 9.6, H1[1], 'c', 1, 2.5);
+  // Section 2 : quatre nuages plus petits, qui s'effritent vite, dont deux glissent de côté ; un Ronchon tireur sur un îlot voisin
+  const B = bnPath(H1[0], H1[1], 5, [[8.4, 0.3, 1.4], [8.8, -0.35, 1.4], [8.6, 0.35, 1.4], [9, -0.2, 1.4], [8.6, 0.1, 5]]);
+  const cB = B.slice(0, 4).map(([x, z, r], k) => { const y = 9.6 + 2.4 * (k + 1); return k < 2 ? mv(x, y, z, r, 2.2, 5.2, k * 2.6) : cloud(x, y, z, r, 0.7); });
+  const H2 = B[4]; island(H2[0], 21.6, H2[1], 5, { cp: true }); ronchon(H2[0], 21.6, H2[1], 'm', 2, 2.5);
+  island(B[1][0] + 15, 16.6, B[1][1], 3); ronchon(B[1][0] + 15, 16.6, B[1][1], 't', 3, 0.1);
+  // Section 3 : le grand final, quatre nuages minuscules, deux voyageurs puis deux qui s'effritent, deux tireurs
+  const C = bnPath(H2[0], H2[1], 5, [[8.6, -0.3, 1.3], [9, 0.3, 1.3], [8.8, -0.3, 1.3], [9, 0.25, 1.3], [8.6, 0, 6]]);
+  const cC = C.slice(0, 4).map(([x, z, r], k) => { const y = 21.6 + 2.4 * (k + 1); return k < 2 ? mv(x, y, z, r, 2.4, 4.4, k * 2.2) : cloud(x, y, z, r, 0.6); });
+  island(C[1][0] - 15, 26.4, C[1][1], 3); ronchon(C[1][0] - 15, 26.4, C[1][1], 't', 4, 0.1);
+  island(C[3][0] + 15, 31.2, C[3][1], 3); ronchon(C[3][0] + 15, 31.2, C[3][1], 't', 5, 0.1);
+  const G = C[4]; island(G[0], GY, G[1], 6, { cp: true }); prop('signpost', G[0] + 3.4, GY, G[1] - 2, { rot: -0.3 });
+  L.winPos = [G[0], GY, G[1]];
+  L.bnCl = { pads: [cA, cB, cC], halts: [[0, 0, 0, 8], [H1[0], 9.6, H1[1], 5], [H2[0], 21.6, H2[1], 5], [G[0], GY, G[1], 6]], secs: [{ steps: [[8.2], [8.6], [8.6], [8.8]] }, { steps: [[8.4], [8.8], [8.6], [9], [8.6]] }, { steps: [[8.6], [9], [8.8], [9], [8.6]] }] };   // pour les vérifications
+  backdrop({ rainbow: true, len: 150, far: [[-34, -4, -30, 5], [36, 4, -66, 6], [-38, 14, -104, 5], [34, 24, -140, 6], [-30, 30, -170, 5], [16, -6, 26, 4]] });
   L.hintFn = () => 'Les nuages blancs s\'effritent quand on reste dessus : ne traîne pas, ils reviennent un peu plus tard !';
-  L.update = (dt) => { if (!L.done && atGoal(GX, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'Les nuages filants n\'ont plus de secret pour vous !'; } };
+  L.update = (dt) => { if (!L.done && atGoal(G[0], GY + 0.1, G[1], 3)) { L.done = true; L.winText = 'Les nuages filants n\'ont plus de secret pour vous !'; } };
+  const hop = (T, P, gap) => bnCombo(T, 0, P, gap, P.cx !== undefined ? { when: () => Math.abs(P.x - P.cx) < 0.9, ms: 14000 } : {});
+  const tpAll = (T, x, y, z) => { T.calmer(); T.tp(0, x - 1, y, z); T.tp(1, x + 1, y, z); };
   L.solution = [
-    { nom: 'Les nuages qui s\'effritent', jouer: async (T) => {
-        await bnHop(T, 0, 3, -11.5, 9); await bnHop(T, 0, -3, -18.5, 9); await bnHop(T, 0, 3, -25.5, 9); await bnHop(T, 0, -2.5, -32.5, 9); await bnHop(T, 0, 0, -40, 9); },
-      ok: () => players[0].pos.z < -38 && players[0].pos.y > 2 },
-    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 2.4, -42); T.tp(0, -1, 2.4, -42); await T.attendre(400); T.tp(0, 0, 7, -90); T.tp(1, 1, 7, -90); await T.attendre(300); T.calmer(); },
-      ok: () => players.every(p => p.pos.z < -85) },
-    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, GX - 1, GY, GZ + 1); T.tp(1, GX + 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
+    { nom: 'Section 1 : trois nuages puis la halte (au clavier)', jouer: async (T) => {
+        await hop(T, cA[0], 8.2); await hop(T, cA[1], 8.6); await hop(T, cA[2], 8.6); await hop(T, { x: H1[0], y: 9.6, z: H1[1], r: 5 }, 8.8); },
+      ok: () => players[0].pos.y > 9 && players[0].grounded },
+    { nom: 'Haltes et Ronchons', jouer: async (T) => { tpAll(T, H1[0], 9.7, H1[1]); await T.attendre(400); tpAll(T, H2[0], 21.7, H2[1]); await T.attendre(300); T.calmer(); },
+      ok: () => players.every(p => p.pos.y > 21) },
+    { nom: 'Arrivée', jouer: async (T) => { tpAll(T, G[0], GY + 0.1, G[1] + 1); await T.attendre(900); }, ok: () => L.done },
   ];
 }
 /* ── NIVEAU 9-1 : fin ── */
 /* ── NIVEAU 9-2 : début ── */
 /* ============================================================
    NIVEAU BONUS 9-2 — Les Radeaux Pendulaires  (monde 2 · La Vallée des Rivières · débloqué par la luciole dorée du 2-3)
-   Idée : des radeaux qui font des va-et-vient sur la rivière (bnSlide), à prendre au bon moment ; des Ronchons à carapace sur les haltes.
+   Idée (version difficile) : un escalier de radeaux qui montent le long des cascades ; les radeaux font des va-et-vient (bnSlide), chaque marche monte de 2,4 m et les écarts font 8 à 9 m : saut, double saut, dash et plané sont indispensables. Ronchons à carapace sur les haltes, tireurs sur des îlots voisins.
    ============================================================ */
 function buildLevel9b() {
   setSky(0x3f9be8, 0x9fdcf5, 0xe6f7e4, 0xb8e6c0, 0xfff4dc, 2.5, 0xffffff);
-  const WY = -1.6, PAL = { grass: 0x86d977, lip: 0x4fb873, dirt: 0xc79a6e, flora: ['bluebell', 'daisy'] }, GZ = -126;
-  L.powers = ['vent', 'glace']; L.winPos = [0, 0, GZ];
+  const WY = -1.6, PAL = { grass: 0x86d977, lip: 0x4fb873, dirt: 0xc79a6e, flora: ['bluebell', 'daisy'] };
+  L.powers = ['vent', 'glace'];
   water(WY);
   const land = (x, top, z, r, o = {}) => island(x, top, z, r, { depth: top - WY + 2.5, ...PAL, ...o });
-  const raft = (cx, cz, ax, az, per, ph, r = 2.2) => { const P = bnPad(cx, 0, cz, r, 0x9a6f4a, 0xd9b27c); bnSlide(P, cx, 0, cz, ax, az, per, ph); return P; };
+  const raft = (x, top, z, r, ax, per, ph) => { const P = bnPad(x, top, z, r, 0x9a6f4a, 0xd9b27c); P.cx = x; bnSlide(P, x, top, z, ax, 0, per, ph); return P; };
+  const C = { start: [0, 0, 0, 9], rise: 2.4,
+    secs: [
+      { steps: [[8.2, 0.2, 1.6], [8.6, -0.3, 1.5], [8.6, 0.3, 1.5], [8.8, -0.1, 5]] },
+      { steps: [[8.4, 0.3, 1.5], [8.8, -0.35, 1.5], [8.6, 0.35, 1.4], [9, -0.2, 1.4], [8.6, 0.1, 5]], shoot: [[1, 1]] },
+      { steps: [[8.6, -0.3, 1.4], [9, 0.3, 1.3], [8.8, -0.3, 1.3], [9, 0.25, 1.3], [8.6, 0, 6]], shoot: [[1, -1], [3, 1]] }],
+    land,
+    pad: (x, top, z, r, si, k) => si === 0 ? bnPad(x, top, z, r, 0x9a6f4a, 0xd9b27c) : raft(x, top, z, r, si === 1 ? 2.6 : 3.2, si === 1 ? 5.6 : 4.4, k * 2.1),
+    halt: (x, y, z, r, si) => { if (si === 0) { ronchon(x - 1.5, y, z, 'p', 1, 2); ronchon(x + 2, y, z - 1, 'p', 1, 1.5); } else if (si === 1) ronchon(x, y, z, 'c', 2, 3); else prop('signpost', x + 4, y, z - 2.5, { rot: -0.3 }); } };
   land(0, 0, 0, 9, { cp: true }); tree(-5, 0, -2, 1.1);
-  raft(0, -14, 5, 0, 7.5, 0); raft(0, -22, 5, 0, 8.5, 2); raft(0, -30, 5, 0, 8, 4);
-  land(0, 0, -42, 5, { cp: true }); ronchon(-1.5, 0, -42, 'p', 1, 2); ronchon(2, 0, -43, 'p', 1, 1.5);
-  raft(-4, -56, 0, 4, 7, 0); raft(4, -65, 0, 4, 7.5, 2); raft(-4, -74, 0, 4, 7, 4);
-  land(0, 0, -88, 5, { cp: true }); ronchon(0, 0, -88, 'c', 2, 3);
-  raft(0, -98, 5.5, 0, 6, 0, 1.9); raft(0, -105, 5.5, 0, 6.5, 2.5, 1.9); raft(0, -112, 5.5, 0, 6, 5, 1.9);
-  land(0, 0, GZ, 7, { cp: true }); prop('signpost', 4, 0, GZ - 2.5, { rot: -0.3 });
-  backdrop({ len: 150, far: [[-30, -4, -20, 5], [34, -2, -60, 6], [-36, 0, -100, 5]] , grass: 0x86d977, lip: 0x4fb873 });
-  L.hintFn = () => 'Les radeaux vont et viennent : attends qu\'ils passent près de toi, puis saute dessus !';
-  L.update = (dt) => { if (!L.done && atGoal(0, 0.1, GZ, 3)) { L.done = true; L.winText = 'Les radeaux pendulaires vous ont menés à bon port !'; } };
-  const rafts = L.colliders.filter(c => c.h === 0.5 && Math.abs(c.top) < 3 && c.r < 2.3);
-  L.solution = [
-    { nom: 'Les radeaux (monter au bon moment)', jouer: async (T) => {
-        const rf = (z) => rafts.find(c => Math.abs(c.z - z) < 0.5), p = () => T.p[0];
-        await T.perso(0); await T.aller(0, 5, -6, 4000); await T.jusqua(() => Math.abs(rf(-14).x - 5) < 0.8 && Math.abs(rf(-14).dx) < 0.04, 12000); await bnHop(T, 0, 5, -14, 9);
-        for (const z of [-22, -30]) { await T.attendre(300); T.tp(0, rf(z).x, 0.3, z); await T.attendre(500); }
-        await T.jusqua(() => Math.abs(rf(-30).x) < 1.2, 12000); await bnHop(T, 0, 0, -39, 9); },
-      ok: () => players[0].pos.z < -36 && players[0].pos.y > -1 },
-    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -41); T.tp(0, -1, 0, -41); await T.attendre(300); T.tp(0, 0, 0, -87); T.tp(1, 1, 0, -87); await T.attendre(300); T.calmer(); },
-      ok: () => players.every(p => p.pos.z < -80) },
-    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, -1, 0, GZ + 1); T.tp(1, 1, 0, GZ + 1); await T.attendre(900); }, ok: () => L.done },
-  ];
+  const cl = bnClimb(C), G = cl.halts[3];
+  L.winPos = [G[0], G[1], G[2]];
+  backdrop({ len: 150, far: [[-30, -4, -20, 5], [34, -2, -60, 6], [-36, 6, -100, 5], [34, 18, -140, 6], [-30, 28, -175, 5]], grass: 0x86d977, lip: 0x4fb873 });
+  L.hintFn = () => 'Les radeaux montent par paliers et vont et viennent : attends qu\'ils passent près de toi, puis saute, double saute, dash et plane !';
+  L.update = (dt) => { if (!L.done && atGoal(G[0], G[1] + 0.1, G[2], 3)) { L.done = true; L.winText = 'Les radeaux pendulaires vous ont menés tout là-haut !'; } };
+  L.solution = bnSolution(cl, C, G);
 }
 /* ── NIVEAU 9-2 : fin ── */
 /* ── NIVEAU 9-3 : début ── */
 /* ============================================================
    NIVEAU BONUS 9-3 — Les Piliers de Braise  (monde 3 · Le Volcan Ronfleur · débloqué par la luciole dorée du 3-1)
-   Idée : des piliers de basalte qui montent et descendent dans la lave, chacun à son rythme (bnWave) ; Ronchons sur les haltes.
+   Idée (version difficile) : un escalier de piliers de basalte qui montent et descendent dans la lave (bnWave) ; chaque marche monte de 2,4 m, les écarts font 8 à 9 m : double saut, dash et plané indispensables. Ronchons sur les haltes, tireurs sur des îlots voisins.
    ============================================================ */
 function buildLevel9c() {
   setSky(0x2a2260, 0x8c4474, 0xff9a58, 0xff7a3a, 0xffd8b0, 2.3, 0xb4bcff); m3_init();
-  const LY = -12.5, PAL = { grass: 0x675c78, lip: 0x3e334e, dirt: 0x2c2238, deco: false }, GZ = -132, GY = 4;
-  L.powers = ['eau', 'glace']; L.winPos = [0, GY, GZ];
+  const LY = -12.5, PAL = { grass: 0x675c78, lip: 0x3e334e, dirt: 0x2c2238, deco: false };
+  L.powers = ['eau', 'glace'];
   lava(LY);
-  const land = (x, top, z, r, o = {}) => island(x, top, z, r, { depth: top - LY + 2.5, ...PAL, ...o });
-  const pil = (x, z, base, amp, per, ph) => { const P = bnPad(x, base, z, 2, 0x4a3a58, 0x8a7a98, { col: true }); bnWave(P, base, amp, per, ph); return P; };
-  land(0, 0, 2, 8, { cp: true });
-  [[3, -12, 0], [-3, -20, 2.1], [3, -28, 4.2]].forEach(([x, z, ph]) => pil(x, z, -1, 2.5, 5.2, ph));
-  land(0, 0, -38, 5, { cp: true }); ronchon(0, 0, -38, 'c', 1, 3);
-  [[3.5, -48, 0], [-3.5, -56, 1.6], [3.5, -64, 3.2], [-3.5, -72, 4.8], [3.5, -80, 0.8]].forEach(([x, z, ph]) => pil(x, z, 1, 3.5, 4.2, ph));
-  land(0, 2, -92, 5.5, { cp: true }); ronchon(0, 2, -92, 'm', 2, 3.5); ronchon(-3, 2, -91, 'p', 2, 1.5);
-  [[-3, -102, 0], [3, -110, 2], [-3, -118, 4]].forEach(([x, z, ph]) => pil(x, z, 3, 2.5, 3.6, ph));
-  land(0, GY, GZ, 6, { cp: true }); prop('signpost', 3.5, GY, GZ - 2, { rot: -0.3 });
-  L.hintFn = () => 'Les piliers montent et descendent : saute quand ils arrivent à ta hauteur. Attention à la lave !';
-  L.update = (dt) => { if (!L.done && atGoal(0, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'Les piliers de braise se sont inclinés devant vous !'; } };
-  const pils = L.colliders.filter(c => c.h === 0.5 && c.r === 2);
-  const onPil = async (T, z, d0 = 9) => { await T.perso(0); const c = () => pils.find(q => Math.abs(q.z - z) < 0.5); const p = T.p[0];
-    await T.jusqua(() => c().top > p.pos.y - 2.2 && c().top < p.pos.y + 1.2, 9000); await bnHop(T, 0, c().x, z, d0); };
-  L.solution = [
-    { nom: 'Les piliers (sauter au bon moment)', jouer: async (T) => {
-        const pl = (z) => pils.find(q => Math.abs(q.z - z) < 0.5);
-        await T.perso(0); await T.aller(0, 3, -4, 4000); await T.jusqua(() => pl(-12).top > 0.2 && pl(-12).dy > 0, 9000); await bnHop(T, 0, 3, -12, 9);
-        for (const z of [-20, -28]) { await T.attendre(300); T.tp(0, pl(z).x, pl(z).top + 0.3, z); await T.attendre(500); }
-        await T.jusqua(() => pl(-28).top > 1.1, 9000); await bnHop(T, 0, 0, -37, 9); },
-      ok: () => players[0].pos.z < -31 && players[0].pos.y > -0.8 },
-    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -37); T.tp(0, -1, 0, -37); await T.attendre(300); T.tp(0, 0, 2, -91); T.tp(1, 1, 2, -91); await T.attendre(300); T.calmer(); },
-      ok: () => players.every(p => p.pos.z < -85) },
-    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, -1, GY, GZ + 1); T.tp(1, 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
-  ];
+  const land = (x, top, z, r, o = {}) => island(x, top, z, r, { depth: Math.min(top - LY + 2.5, 30), ...PAL, ...o });
+  const pil = (x, top, z, r, amp, per, ph) => { const P = bnPad(x, top, z, r, 0x4a3a58, 0x8a7a98, { col: true }); if (amp) bnWave(P, top, amp, per, ph); return P; };
+  const C = { start: [0, 0, 0, 8], rise: 2.4,
+    secs: [
+      { steps: [[8.2, 0.2, 1.6], [8.6, -0.3, 1.5], [8.6, 0.3, 1.5], [8.8, -0.1, 5]] },
+      { steps: [[8.4, 0.3, 1.5], [8.8, -0.35, 1.5], [8.6, 0.35, 1.4], [9, -0.2, 1.4], [8.6, 0.1, 5]], shoot: [[2, 1]] },
+      { steps: [[8.6, -0.3, 1.4], [9, 0.3, 1.3], [8.8, -0.3, 1.3], [9, 0.25, 1.3], [8.6, 0, 6]], shoot: [[1, -1], [3, 1]] }],
+    land,
+    pad: (x, top, z, r, si, k) => si === 0 ? pil(x, top, z, r, 0) : pil(x, top, z, r, si === 1 ? 0.9 : 1.2, si === 1 ? 3.8 : 3.2, k * 1.7),
+    halt: (x, y, z, r, si) => { if (si === 0) ronchon(x, y, z, 'c', 1, 3); else if (si === 1) { ronchon(x, y, z, 'm', 2, 3.5); ronchon(x - 3, y, z + 1, 'p', 2, 1.5); } else prop('signpost', x + 3.5, y, z - 2, { rot: -0.3 }); } };
+  land(0, 0, 0, 8, { cp: true });
+  const cl = bnClimb(C), G = cl.halts[3];
+  L.winPos = [G[0], G[1], G[2]];
+  L.hintFn = () => 'Les piliers montent et descendent et chaque marche est plus haute : double saut, dash et plané, puis ne tarde pas. Attention à la lave !';
+  L.update = (dt) => { if (!L.done && atGoal(G[0], G[1] + 0.1, G[2], 3)) { L.done = true; L.winText = 'Les piliers de braise se sont inclinés devant vous !'; } };
+  L.solution = bnSolution(cl, C, G);
 }
 /* ── NIVEAU 9-3 : fin ── */
 /* ── NIVEAU 9-4 : début ── */
 /* ============================================================
    NIVEAU BONUS 9-4 — La Ronde des Comètes  (monde 4 · La Mer des Étoiles · débloqué par la luciole dorée du 4-1)
-   Idée : des comètes (plates-formes) qui tournent autour d'une étoile, deux anneaux en sens inverse ; Ronchons chargeurs sur les haltes.
+   Idée (version difficile) : un escalier d'astéroïdes puis de comètes qui tournent autour d'une petite étoile (bnOrbit, sens alternés) ; chaque marche monte de 2,4 m et les écarts font 8 à 9 m : double saut, dash et plané indispensables. Ronchons sur les haltes, tireurs sur des îlots voisins.
    ============================================================ */
 function buildLevel9d() {
   setSky(0x10134a, 0x3a2c86, 0x8468d0, 0x5a50b0, 0xdfe4ff, 2.2, 0xcdd2ff);
-  const GZ = -128, GY = 2; L.powers = ['lueur', 'chant']; L.winPos = [0, GY, GZ];
+  L.powers = ['lueur', 'chant'];
   starSea(-22); m4_begin({ seed: 94 });
   const PAL = { grass: 0x9a9ce6, lip: 0x8682d8, dirt: 0x5a54aa, rock: 0x423c8c, deco: false };
   const isle = (x, top, z, r, o = {}) => island(x, top, z, r, { ...PAL, ...o });
   const star = (x, y, z, s) => { const m = M(sphere(s, 16, 12), toonOwn(0xffe08a, { emissive: 0xffc850, emissiveIntensity: 1 }), x, y, z, world, 0, false); m.frustumCulled = false; const gl = glow(0xffe08a, s * 6, 0.5); gl.position.set(x, y, z); world.add(gl); L.tick.push((t) => { m.scale.setScalar(1 + Math.sin(t * 2) * 0.06); }); };
-  const comet = (cx, y, cz, R, per, ph, r = 2.2) => { const P = bnPad(cx + R, y, cz, r, 0x6f62c8, 0xd8d2ff); bnOrbit(P, cx, y, cz, R, per, ph); return P; };
-  isle(0, 0, 2, 10, { cp: true });
-  star(0, 3, -22, 1.2); [0, 2.09, 4.19].forEach(ph => comet(0, 0, -22, 7, 12, ph));
-  isle(0, 0, -42, 6, { cp: true }); ronchon(0, 0, -42, 'm', 1, 3.5);
-  star(0, 3, -64, 1.4); [0, 2.09, 4.19].forEach(ph => comet(0, 0, -64, 9, 14, ph)); [0, 3.14].forEach(ph => comet(0, 0, -64, 4.5, -9, ph, 1.8));
-  isle(0, 2, -86, 6, { cp: true }); ronchon(0, 2, -86, 'c', 2, 3);
-  star(0, 5, -106, 1.2); [0, 1.57, 3.14, 4.71].forEach(ph => comet(0, 2, -106, 8, 9, ph, 1.9));
-  isle(0, GY, GZ, 6, { cp: true }); prop('signpost', 3.5, GY, GZ - 2, { rot: -0.3 });
+  const comet = (x, top, z, r, R, per, ph) => { const P = bnPad(x + R, top, z, r, 0x6f62c8, 0xd8d2ff); bnOrbit(P, x, top, z, R, per, ph); star(x, top + 1.6, z, 0.45); return P; };
+  const C = { start: [0, 0, 0, 9], rise: 2.4,
+    secs: [
+      { steps: [[8.2, 0.2, 1.6], [8.6, -0.3, 1.5], [8.6, 0.3, 1.5], [8.8, -0.1, 5]] },
+      { steps: [[8.4, 0.3, 1.6], [8.8, -0.35, 1.6], [8.6, 0.35, 1.5], [9, -0.2, 1.5], [8.6, 0.1, 5]], shoot: [[2, 1]] },
+      { steps: [[8.6, -0.3, 1.5], [9, 0.3, 1.5], [8.8, -0.3, 1.4], [9, 0.25, 1.4], [8.6, 0, 6]], shoot: [[1, -1], [3, 1]] }],
+    land: isle,
+    pad: (x, top, z, r, si, k) => si === 0 ? bnPad(x, top, z, r, 0x6f62c8, 0xd8d2ff) : comet(x - 2, top, z, r, 2, (si === 1 ? 5.5 : 4.4) * (k % 2 ? -1 : 1), k * 1.6),
+    halt: (x, y, z, r, si) => { if (si === 0) ronchon(x, y, z, 'm', 1, 3.5); else if (si === 1) ronchon(x, y, z, 'c', 2, 3); else prop('signpost', x + 3.5, y, z - 2, { rot: -0.3 }); } };
+  isle(0, 0, 0, 9, { cp: true });
+  const cl = bnClimb(C), G = cl.halts[3];
+  L.winPos = [G[0], G[1], G[2]];
   m4_end();
-  L.hintFn = () => 'Les comètes tournent autour de l\'étoile : saute dessus quand elles passent près de toi, puis lâche-les au bon endroit.';
-  L.update = (dt) => { if (!L.done && atGoal(0, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'La ronde des comètes vous a adoptés !'; } };
-  const orb = L.colliders.filter(c => c.h === 0.5 && c.r < 2.3);
-  const ride = async (T, cz, y, Rin, target, from) => { await T.perso(0); const p = T.p[0]; if (from) await T.aller(0, from[0], from[1], 4000);
-    let c = null; await T.jusqua(() => (c = orb.find(q => Math.abs(q.top - y) < 0.2 && Math.hypot(q.x, q.z - cz) > Rin && Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 9.5 && q.z < p.pos.z - 2)), 25000); await bnHop(T, 0, c.x, c.z, 9);
-    await T.jusqua(() => Math.hypot(target[0] - p.pos.x, target[1] - p.pos.z) < 8.5 && p.grounded, 25000); await bnHop(T, 0, target[0], target[1], 9); };
-  L.solution = [
-    { nom: 'La première ronde (sauter sur une comète, puis sur la halte)', jouer: async (T) => { await T.perso(0); let c = null; await T.jusqua(() => (c = orb.find(q => Math.abs(q.top) < 0.2 && q.z < -27.5 && q.z > -29 && q.x * q.dx < 0 === false && Math.abs(q.x) < 3)), 25000); T.tp(0, c.x, 0.3, c.z); await T.attendre(250); await bnHop(T, 0, 0, -39, 9); },
-      ok: () => players[0].pos.z < -38 && players[0].pos.y > -1 },
-    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -41); T.tp(0, -1, 0, -41); await T.attendre(300); T.tp(0, 0, 2, -85); T.tp(1, 1, 2, -85); await T.attendre(300); T.calmer(); },
-      ok: () => players.every(p => p.pos.z < -80) },
-    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); T.tp(0, -1, GY, GZ + 1); T.tp(1, 1, GY, GZ + 1); await T.attendre(900); }, ok: () => L.done },
-  ];
+  L.hintFn = () => 'Les comètes tournent autour de leur étoile et chaque marche est plus haute : saute dessus quand elles passent près de toi, double saut, dash et plané !';
+  L.update = (dt) => { if (!L.done && atGoal(G[0], G[1] + 0.1, G[2], 3)) { L.done = true; L.winText = 'La ronde des comètes vous a adoptés !'; } };
+  L.solution = bnSolution(cl, C, G);
 }
 /* ── NIVEAU 9-4 : fin ── */
 /* ── NIVEAU 9-5 : début ── */
 /* ============================================================
    NIVEAU BONUS 9-5 — Les Glissades de Givre  (monde 5 · Les Cimes de Givre · débloqué par la luciole dorée du 5-1)
-   Idée : tout glisse. Une patinoire, des icebergs flottants glissants, des Ronchons tireurs et chargeurs sur les haltes enneigées.
+   Idée (version difficile) : tout glisse. Un escalier d'icebergs flottants (qui tanguent de plus en plus), chaque marche monte de 2,4 m et les écarts font 8 à 9 m : double saut, dash et plané indispensables, et il faut freiner à l'atterrissage. Ronchons chargeurs sur les haltes, tireurs sur des îlots voisins.
    ============================================================ */
 function buildLevel9e() {
-  const GZ = -144, GY = 3;
-  w5_begin({ seed: 95 }); L.powers = ['vent', 'glace']; L.winPos = [0, GY, GZ];
+  w5_begin({ seed: 95 }); L.powers = ['vent', 'glace'];
+  const C = { start: [0, 0, 0, 8], rise: 2.4,
+    secs: [
+      { steps: [[8.2, 0.2, 1.7], [8.6, -0.3, 1.6], [8.6, 0.3, 1.6], [8.8, -0.1, 5]] },
+      { steps: [[8.4, 0.3, 1.7], [8.8, -0.35, 1.6], [8.6, 0.35, 1.6], [9, -0.2, 1.6], [8.6, 0.1, 5]], shoot: [[2, 1]] },
+      { steps: [[8.6, -0.3, 1.6], [9, 0.3, 1.5], [8.8, -0.3, 1.5], [9, 0.25, 1.5], [8.6, 0, 6]], shoot: [[1, -1], [3, 1]] }],
+    land: (x, top, z, r, o = {}) => { w5_isle(x, top, z, r, o); if (r >= 5) w5_snow(x, top, z, Math.min(2, r * 0.3)); },
+    pad: (x, top, z, r, si, k) => si === 0 ? w5_ice(x, top, z, r, { float: true, ice: 0.6 }) : w5_ice(x, top, z, r, { float: true, ice: 1, bob: si === 1 ? 0.3 : 0.45, period: si === 1 ? 3.4 : 2.8 }),
+    halt: (x, y, z, r, si) => { if (si === 0) ronchon(x, y, z, 'm', 1, 3.5); else if (si === 1) { ronchon(x - 2, y, z, 'm', 2, 3.5); ronchon(x + 2, y, z - 1, 'p', 2, 2); } } };
   w5_isle(0, 0, 0, 8, { cp: true });
-  w5_isle(0, 0, -24, 10); w5_rink(0, [[0, -24, 8]]);
-  [[-3, -42, 0], [3, -49, 0.2], [-3, -56, 0.4], [3, -63, 0.1]].forEach(([x, z, b]) => w5_ice(x, 0, z, 2.5, { float: true, bob: 0.25 + b * 0.2, period: 3.5 + b * 3 }));
-  w5_isle(0, 0, -76, 7, { cp: true }); ronchon(-4, 0, -75, 't', 1, 0.1); ronchon(4, 0, -77, 't', 1, 0.1); w5_snow(0, 0, -76, 2);
-  w5_isle(0, 1, -98, 13); w5_rink(1, [[0, -98, 10.5]]); w5_snow(0, 1, -98, 1.8); ronchon(-6, 1, -100, 'm', 2, 4); ronchon(6, 1, -96, 'm', 2, 4);
-  [[3, 1.6, -117], [-3, 2.2, -124], [3, 2.8, -131]].forEach(([x, y, z]) => w5_ice(x, y, z, 2.4, { float: true, bob: 0.2, period: 4 }));
-  w5_isle(0, GY, GZ, 7, { cp: true }); w5_pad(0, GY, GZ, 3.4);
+  const cl = bnClimb(C), G = cl.halts[3];
+  w5_pad(G[0], G[1], G[2], 3.4);
+  L.winPos = [G[0], G[1], G[2]];
   w5_end();
-  L.hintFn = () => 'Ça glisse ! Freine en lâchant la direction, et renvoie les bogues des tireurs avec le tourbillon.';
-  L.update = (dt) => { if (!L.done && atGoal(0, GY + 0.1, GZ, 3)) { L.done = true; L.winText = 'Les glissades de givre n\'ont pas fait trembler vos patins !'; } };
-  L.solution = [
-    { nom: 'La patinoire et les icebergs', jouer: async (T) => { await bnHop(T, 0, 0, -20, 9); await T.aller(0, 0, -31, 4000); await bnHop(T, 0, -3, -42, 9);
-        for (const [x, z] of [[3, -49], [-3, -56], [3, -63]]) { await T.attendre(300); T.tp(0, x, 0.3, z); await T.attendre(600); } await T.aller(0, 0, -70, 3000); T.tp(0, 0, 0.1, -75); await T.attendre(300); },
-      ok: () => players[0].pos.z < -70 && players[0].pos.y > -1 },
-    { nom: 'Haltes et Ronchons', jouer: async (T) => { T.calmer(); T.tp(1, 1, 0, -75); T.tp(0, -1, 0, -75); await T.attendre(300); T.tp(0, 0, 1.6, -97); T.tp(1, 1, 1.6, -97); await T.attendre(300); T.calmer(); },
-      ok: () => players.every(p => p.pos.z < -90) },
-    { nom: 'Arrivée', jouer: async (T) => { T.calmer(); await T.jusqua(() => !L.wipe, 6000); players.forEach(p => { p.hp = 3; p.down = 0; p.inv = 3; }); T.tp(0, -1, GY + 0.5, GZ + 1); T.tp(1, 1, GY + 0.5, GZ + 1); await T.attendre(900); }, ok: () => L.done },
-  ];
+  L.hintFn = () => 'Ça glisse et ça tangue ! Saute, double saute, dash et plane, puis freine en lâchant la direction. Renvoie les bogues des tireurs avec le tourbillon.';
+  L.update = (dt) => { if (!L.done && atGoal(G[0], G[1] + 0.1, G[2], 3)) { L.done = true; L.winText = 'Les glissades de givre n\'ont pas fait trembler vos patins !'; } };
+  L.solution = bnSolution(cl, C, G);
 }
 /* ── NIVEAU 9-5 : fin ── */
 const WORLDS = ['Les Jardins du Ciel', 'La Vallée des Rivières', 'Le Volcan Ronfleur', 'La Mer des Étoiles', 'Les Cimes de Givre'];
@@ -11531,7 +11572,7 @@ function usePower(p, inp, powP, dt) {
     let any = false, best = 1e9; p.fxTarget = null;
     for (const t of L.targets) {
       if (t.type !== kind || (t.noSelf && p.ground && (p.ground === t.col || (t.cols && t.cols.includes(p.ground))))) continue;
-      if (Math.hypot(p.pos.x - t.pos.x, p.pos.y + 0.8 - t.pos.y, p.pos.z - t.pos.z) > TUNE.powerRange) continue;
+      if (Math.hypot(p.pos.x - t.pos.x, p.pos.y + 0.8 - t.pos.y, p.pos.z - t.pos.z) > (t.range || TUNE.powerRange)) continue;
       t.fed = true; any = true;
       const dd = p.pos.distanceTo(t.pos); if (dd < best) { best = dd; p.fxTarget = t; }
     }
